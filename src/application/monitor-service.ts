@@ -1,0 +1,100 @@
+import { getDb } from "@/infrastructure/db";
+import { sites, checks } from "@/infrastructure/db/schema";
+import { and, eq, sql } from "drizzle-orm";
+
+interface ProbeResult {
+  status: "ok" | "warning" | "critical";
+  statusCode: number | null;
+  responseMs: number | null;
+  error: string | null;
+}
+
+async function probeSite(url: string): Promise<ProbeResult> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10000);
+
+  const start = Date.now();
+  try {
+    const res = await fetch(url, {
+      method: "GET",
+      redirect: "follow",
+      signal: controller.signal,
+      headers: {
+        "User-Agent": "SiteWatcherBot/1.0 (+https://sitewatcher.app)",
+        "Cache-Control": "no-cache",
+      },
+      cache: "no-store",
+    });
+
+    const responseMs = Date.now() - start;
+
+    try {
+      await res.arrayBuffer();
+    } catch {
+      // body read error is non-fatal
+    }
+
+    let status: "ok" | "warning" | "critical" = "ok";
+    if (res.status >= 500) status = "critical";
+    else if (res.status >= 400 || responseMs > 5000) status = "warning";
+
+    return {
+      status,
+      statusCode: res.status,
+      responseMs,
+      error: null,
+    };
+  } catch (err) {
+    const responseMs = Date.now() - start;
+    return {
+      status: "critical",
+      statusCode: null,
+      responseMs,
+      error: err instanceof Error ? err.message : "Unknown error",
+    };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+export async function runChecks() {
+  const db = getDb();
+  const now = new Date();
+
+  const allSites = await db
+    .select()
+    .from(sites)
+    .where(
+      and(
+        sql`(${sites.expiresAt} IS NULL OR ${sites.expiresAt} > ${now})`,
+        sql`(${sites.lastCheckedAt} IS NULL OR ${sites.lastCheckedAt} < ${now} - (${sites.intervalMinutes} * interval '1 minute'))`
+      )
+    )
+    .limit(100);
+
+  const results = await Promise.allSettled(
+    allSites.map(async (site) => {
+      const result = await probeSite(site.url);
+
+      await db.insert(checks).values({
+        siteId: site.id,
+        status: result.status,
+        statusCode: result.statusCode,
+        responseMs: result.responseMs,
+        error: result.error,
+      });
+
+      await db
+        .update(sites)
+        .set({ lastCheckedAt: new Date() })
+        .where(eq(sites.id, site.id));
+
+      return { siteId: site.id, ...result };
+    })
+  );
+
+  const succeeded = results.filter((r) => r.status === "fulfilled").length;
+  const failed = results.filter((r) => r.status === "rejected").length;
+
+  return { total: allSites.length, succeeded, failed };
+}

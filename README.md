@@ -1,36 +1,104 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# SiteWatcher
 
-## Getting Started
+Dashboard de monitorización de sitios web (estilo Nagios moderno). Un usuario agrega la URL de su sitio y obtiene gráficos de disponibilidad online en las últimas 24 horas.
 
-First, run the development server:
+## Stack
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+- **Next.js 16** (App Router, LTS)
+- **Neon Postgres** (via Vercel Marketplace) + **Drizzle ORM**
+- **Clerk** (autenticación OAuth Google)
+- **Tailwind CSS + shadcn/ui** (componentes UI)
+- **Tremor** (gráficos del dashboard)
+- **Vercel** (deploy, plan Hobby)
+
+## Características
+
+- Agregar URL de un sitio y monitorear disponibilidad
+- Dashboard con gráficos de status en las últimas 24h (uptime, tiempo de respuesta, distribución de estados)
+- **Sin registrarse**: el dashboard queda **público** en `/public/{uuid}`, el registro caduca a las 24h
+- **Registrado**: dashboard privado en `/dashboard/{uuid}`, historial persistente
+- Planes: Free (3 sitios), Pro (15 sitios), Premium (ilimitado)
+
+## Estructura (Clean Architecture)
+
+```
+src/
+├── domain/           # Entidades y reglas de negocio (tipos, planes, utils)
+├── application/      # Casos de uso (servicios de aplicación)
+├── infrastructure/   # Adaptadores (db con Drizzle/Neon, servicios externos)
+├── components/       # Componentes UI (shadcn, dashboard, landing)
+└── app/              # Rutas Next.js (páginas, layouts, API routes)
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Configuración
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### 1. Base de datos (Neon)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. Crea un proyecto Neon desde [Vercel Marketplace](https://vercel.com/marketplace) o [Neon Console](https://neon.tech)
+2. Copia la connection string pooled a `DATABASE_URL` en `.env.local`
+3. Aplica las migraciones:
 
-## Learn More
+```bash
+npx drizzle-kit generate   # genera migraciones SQL
+npx drizzle-kit push       # aplica directamente (dev)
+```
 
-To learn more about Next.js, take a look at the following resources:
+### 2. Autenticación (Clerk)
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+npx -y clerk@latest init
+npx -y clerk@latest env pull   # escribe claves a .env.local
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Activa **Google Provider** (SSO Connections) en la consola de Clerk. Para producción, usa credenciales OAuth propias.
 
-## Deploy on Vercel
+### 3. Webhook de Clerk (sync de usuarios)
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+1. En la consola de Clerk → Webhooks, crea un endpoint a `https://tu-dominio/api/webhooks/clerk`
+2. Escucha los eventos: `user.created`, `user.updated`, `user.deleted`
+3. Copia el secret de firma (Svix) a `CLERK_WEBHOOK_SECRET` en `.env.local`
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+### 4. Monitoreo (Cron)
+
+En **Vercel Hobby** los cron jobs solo corren 1 vez al día, por lo que para monitoreo real cada 5 minutos usa **cron-job.org** (gratuito):
+
+1. Crea una cuenta en [cron-job.org](https://cron-job.org)
+2. Crea un cron job que haga **GET** a `https://tu-dominio/api/cron/check`
+3. Header: `Authorization: Bearer <CRON_SECRET>` (el valor de tu `.env`)
+4. Frecuencia: cada 5 minutos
+
+El endpoint también está configurado en `vercel.json` (funciona cada minuto en Vercel Pro).
+
+## Scripts
+
+```bash
+npm run dev          # dev server
+npm run build        # build de producción
+npm run start        # servidor de producción
+npm run lint         # lint
+npx drizzle-kit generate   # genera migraciones
+npx drizzle-kit push       # aplica migrations (dev)
+npx drizzle-kit migrate    # aplica migrations (prod)
+npx drizzle-kit studio     # UI para ver la DB
+```
+
+## Despliegue en Vercel
+
+1. Instala la integración **Neon** desde Vercel Marketplace (inyecta `DATABASE_URL` automáticamente)
+2. Conecta el repo y despliega
+3. Configura las variables de entorno (ver `.env.local.example`)
+4. Configura el webhook de Clerk apuntando a tu dominio de producción
+5. Configura cron-job.org para el monitoreo
+
+## Planes
+
+| | Free (sin auth) | Free | Pro | Premium |
+|---|---|---|---|---|
+| Sitios | 1 | 3 | 15 | Ilimitado |
+| Intervalo | 5 min | 5 min | 5 min | 1 min |
+| Historial | 24h | 7 días | 30 días | 90 días |
+| Dashboard privado | ❌ | ✅ | ✅ | ✅ |
+| Alertas email | ❌ | ❌ | ✅ | ✅ |
+| Alertas webhook | ❌ | ❌ | ❌ | ✅ |
+
+> **Aviso a usuarios**: Sin registrarte, tu dashboard y enlace quedan **públicos** en `/public/{uuid}`. El registro publicado caduca a las 24 horas. Regístrate para tener un dashboard privado y persistente.

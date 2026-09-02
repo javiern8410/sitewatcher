@@ -1,0 +1,170 @@
+import { getDb } from "@/infrastructure/db";
+import { sites, checks } from "@/infrastructure/db/schema";
+import { eq, desc, and, gte, count as drizzleCount, sql } from "drizzle-orm";
+import type { SiteWithStats, DashboardData, Check } from "@/domain/types";
+import { getLimitsForPlan, type PlanTier } from "@/domain/plans";
+import { getUserByClerkId } from "./user-service";
+
+export async function createSite(
+  url: string,
+  name: string | null,
+  clerkId: string | null
+) {
+  const db = getDb();
+  let userId: string | null = null;
+  let expiresAt: Date | null = null;
+
+  if (clerkId) {
+    const user = await getUserByClerkId(clerkId);
+    if (user) {
+      userId = user.id;
+      const limits = getLimitsForPlan(user.plan as PlanTier);
+      const siteCount = await db
+        .select({ count: drizzleCount() })
+        .from(sites)
+        .where(eq(sites.userId, user.id));
+
+      if (siteCount[0].count >= limits.maxSites) {
+        throw new Error(`Plan ${user.plan} allows max ${limits.maxSites} sites`);
+      }
+    }
+  } else {
+    expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  }
+
+  const [site] = await db
+    .insert(sites)
+    .values({
+      url,
+      name,
+      userId,
+      isPublic: true,
+      expiresAt,
+    })
+    .returning();
+
+  return site;
+}
+
+export async function getSitesByUserId(clerkId: string) {
+  const db = getDb();
+  const user = await getUserByClerkId(clerkId);
+  if (!user) return [];
+
+  const userSites = await db
+    .select()
+    .from(sites)
+    .where(eq(sites.userId, user.id))
+    .orderBy(desc(sites.createdAt));
+
+  return Promise.all(
+    userSites.map(async (site) => {
+      const stats = await getSiteStats(site.id);
+      return { ...site, ...stats };
+    })
+  );
+}
+
+export async function getPublicSites(): Promise<SiteWithStats[]> {
+  const db = getDb();
+  const publicSites = await db
+    .select()
+    .from(sites)
+    .where(eq(sites.isPublic, true))
+    .orderBy(desc(sites.createdAt))
+    .limit(50);
+
+  return Promise.all(
+    publicSites.map(async (site) => {
+      const stats = await getSiteStats(site.id);
+      return { ...site, ...stats } as SiteWithStats;
+    })
+  );
+}
+
+export async function getSiteByUuid(uuid: string) {
+  const db = getDb();
+  const result = await db.select().from(sites).where(eq(sites.id, uuid)).limit(1);
+  return result[0] ?? null;
+}
+
+export async function getSiteStats(siteId: string) {
+  const db = getDb();
+  const now = new Date();
+  const twentyFourHoursAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+
+  const siteChecks = (await db
+    .select()
+    .from(checks)
+    .where(and(eq(checks.siteId, siteId), gte(checks.checkedAt, twentyFourHoursAgo)))
+    .orderBy(desc(checks.checkedAt))) as Check[];
+
+  if (siteChecks.length === 0) {
+    return {
+      uptime: 100,
+      avgResponseMs: 0,
+      lastCheck: null,
+      totalChecks: 0,
+      okChecks: 0,
+    };
+  }
+
+  const okChecks = siteChecks.filter((c) => c.status === "ok").length;
+  const uptime = (okChecks / siteChecks.length) * 100;
+  const avgResponseMs =
+    siteChecks.reduce((sum, c) => sum + (c.responseMs ?? 0), 0) / siteChecks.length;
+
+  return {
+    uptime,
+    avgResponseMs: Math.round(avgResponseMs),
+    lastCheck: siteChecks[0] ?? null,
+    totalChecks: siteChecks.length,
+    okChecks,
+  };
+}
+
+export async function getDashboardData(uuid: string): Promise<DashboardData | null> {
+  const site = await getSiteByUuid(uuid);
+  if (!site) return null;
+
+  const db = getDb();
+  const now = new Date();
+  const twentyFourHoursAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+
+  const siteChecks = (await db
+    .select()
+    .from(checks)
+    .where(and(eq(checks.siteId, uuid), gte(checks.checkedAt, twentyFourHoursAgo)))
+    .orderBy(desc(checks.checkedAt))) as Check[];
+
+  const okChecks = siteChecks.filter((c) => c.status === "ok").length;
+  const warningChecks = siteChecks.filter((c) => c.status === "warning").length;
+  const criticalChecks = siteChecks.filter((c) => c.status === "critical").length;
+  const totalChecks = siteChecks.length;
+
+  return {
+    site,
+    checks: siteChecks,
+    stats: {
+      uptime: totalChecks > 0 ? (okChecks / totalChecks) * 100 : 100,
+      avgResponseMs:
+        totalChecks > 0
+          ? Math.round(
+              siteChecks.reduce((sum, c) => sum + (c.responseMs ?? 0), 0) / totalChecks
+            )
+          : 0,
+      totalChecks,
+      okChecks,
+      warningChecks,
+      criticalChecks,
+    },
+  };
+}
+
+export async function cleanupExpiredSites() {
+  const db = getDb();
+  const now = new Date();
+  await db
+    .delete(sites)
+    .where(and(sql`${sites.expiresAt} IS NOT NULL`, sql`${sites.expiresAt} < ${now}`));
+}
