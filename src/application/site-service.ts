@@ -47,7 +47,7 @@ export async function createSite(
       url,
       name,
       userId,
-      isPublic: true,
+      isPublic: !userId,
       intervalMinutes,
       expiresAt,
     })
