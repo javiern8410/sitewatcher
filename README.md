@@ -63,11 +63,12 @@ Activa **Google Provider** (SSO Connections) en la consola de Clerk. Para produc
 El monitoreo se dispara de forma externa mediante **cron-job.org** (gratuito), que hace un `GET` al endpoint `/api/cron/check`. La app **no** incluye un scheduler embebido; depende del trigger externo.
 
 1. Guarda tu API key de cron-job.org (Console > Settings) en `CRONJOB_ORG_API_KEY` de tu `.env` (ya está en `.env.local`).
-2. Crea una cuenta en [cron-job.org](https://cron-job.org) y, usando la REST API (`PUT https://api.cron-job.org/jobs` con header `Authorization: Bearer <CRONJOB_ORG_API_KEY>`), crea un job:
-   - **URL**: `https://tu-dominio/api/cron/check`
+2. Crea (o úsalo ya creado en producción) un job en [cron-job.org](https://cron-job.org) vía REST API (`PUT https://api.cron-job.org/jobs` con header `Authorization: Bearer <CRONJOB_ORG_API_KEY>`):
+   - **URL**: `https://sitewatcher-delta.vercel.app/api/cron/check`
    - **Método**: GET
    - **Header**: `Authorization: Bearer <CRON_SECRET>` (el valor de tu `.env`)
    - **Frecuencia**: cada 5 minutos (`schedule.minutes = [0,5,10,...,55]`)
+   - Job de producción ya creado: **jobId `8378210`**
 3. El endpoint `/api/cron/check` rechaza peticiones sin el header `Authorization: Bearer <CRON_SECRET>` correcto.
 
 > Nota: `vercel.json` ya no declara crons de Vercel (el plan Hobby solo permite crons diarios). El monitoreo se realiza exclusivamente vía cron-job.org.
