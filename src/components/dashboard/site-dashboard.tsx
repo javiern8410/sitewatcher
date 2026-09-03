@@ -265,7 +265,7 @@ export default function SiteDashboard({ data, user }: SiteDashboardProps) {
   );
 
   return user ? (
-    <DashboardShell user={user} active="deep-dive" title="Site Monitor">
+    <DashboardShell user={user} active="dashboard" title="Site Monitor">
       {content}
     </DashboardShell>
   ) : (

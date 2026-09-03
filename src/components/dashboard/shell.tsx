@@ -6,16 +6,13 @@ import { cn } from "@/lib/utils";
 
 interface DashboardShellProps {
   user: User | null;
-  active?: "dashboard" | "deep-dive" | "monitoring" | "alert-logs";
+  active?: "dashboard";
   children: React.ReactNode;
   title?: string;
 }
 
 const NAV_ITEMS = [
   { key: "dashboard", label: "Dashboard", icon: "dashboard", href: "/dashboard" },
-  { key: "deep-dive", label: "Deep Dive", icon: "analytics", href: "/dashboard" },
-  { key: "monitoring", label: "Monitoring", icon: "add_link", href: "/dashboard" },
-  { key: "alert-logs", label: "Alert Logs", icon: "history", href: "/dashboard" },
 ] as const;
 
 export function DashboardShell({
@@ -121,12 +118,6 @@ export function DashboardShell({
               {title}
             </h2>
             <nav className="ml-6 flex gap-6">
-              <a className="pb-4 pt-4 text-base text-on-surface-variant transition-all hover:text-primary">
-                Network
-              </a>
-              <a className="pb-4 pt-4 text-base text-on-surface-variant transition-all hover:text-primary">
-                Domains
-              </a>
               <a className="border-b-2 border-primary pb-4 pt-4 text-base font-bold text-primary">
                 Global
               </a>

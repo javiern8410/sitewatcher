@@ -56,6 +56,51 @@ export async function createSite(
   return site;
 }
 
+async function resolveOwnedSite(id: string, clerkId: string) {
+  const db = getDb();
+  const user = await getUserByClerkId(clerkId);
+  if (!user) return null;
+  const [site] = await db
+    .select()
+    .from(sites)
+    .where(eq(sites.id, id))
+    .limit(1);
+  if (!site || site.userId !== user.id) return null;
+  return site;
+}
+
+export async function updateSite(
+  id: string,
+  clerkId: string,
+  data: { name?: string | null; intervalMinutes?: number }
+) {
+  const db = getDb();
+  const site = await resolveOwnedSite(id, clerkId);
+  if (!site) return null;
+
+  const [updated] = await db
+    .update(sites)
+    .set({
+      ...(data.name !== undefined ? { name: data.name } : {}),
+      ...(data.intervalMinutes !== undefined
+        ? { intervalMinutes: data.intervalMinutes }
+        : {}),
+    })
+    .where(eq(sites.id, id))
+    .returning();
+
+  return updated;
+}
+
+export async function deleteSite(id: string, clerkId: string) {
+  const db = getDb();
+  const site = await resolveOwnedSite(id, clerkId);
+  if (!site) return false;
+
+  await db.delete(sites).where(eq(sites.id, id));
+  return true;
+}
+
 export async function getSitesByUserId(clerkId: string) {
   const db = getDb();
   const user = await getUserByClerkId(clerkId);

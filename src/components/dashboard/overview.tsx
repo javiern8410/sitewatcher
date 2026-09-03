@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { User } from "@clerk/nextjs/server";
 import { DashboardShell } from "./shell";
 import { MaterialIcon } from "./material-icon";
+import { SitesManager } from "./sites-manager";
 import type { SiteWithStats, Check } from "@/domain/types";
 import { formatUptime, formatMs, timeAgo } from "@/domain/utils";
 
@@ -174,6 +175,26 @@ export async function DashboardOverview({
             )}
           </div>
         </div>
+
+        {/* Mis Sitios */}
+        <section className="glass-panel rounded-xl p-6">
+          <div className="mb-5 flex items-center justify-between">
+            <div>
+              <h3 className="text-2xl font-semibold text-on-surface">Mis Sitios</h3>
+              <p className="text-sm text-on-surface-variant">
+                Administra el título y el intervalo de chequeo de tus monitores.
+              </p>
+            </div>
+            <Link
+              href="/dashboard/new"
+              className="flex items-center gap-1 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-fixed-variant"
+            >
+              <MaterialIcon name="add" className="text-[18px]" />
+              Nuevo monitor
+            </Link>
+          </div>
+          <SitesManager sites={sites} />
+        </section>
 
         {/* Trends & Alerts Section */}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">

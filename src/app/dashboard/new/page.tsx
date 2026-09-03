@@ -10,7 +10,7 @@ export default async function NewMonitorPage() {
   const user = await getDashboardUser();
 
   return (
-    <DashboardShell user={user} active="monitoring" title="Site Monitor">
+    <DashboardShell user={user} active="dashboard" title="Site Monitor">
       <div className="mx-auto w-full max-w-[1440px]">
         {/* Contextual back */}
         <header className="z-10 flex items-center justify-between py-4">
