@@ -70,7 +70,7 @@ El monitoreo se dispara de forma externa mediante **cron-job.org** (gratuito), q
    - **Frecuencia**: cada 5 minutos (`schedule.minutes = [0,5,10,...,55]`)
 3. El endpoint `/api/cron/check` rechaza peticiones sin el header `Authorization: Bearer <CRON_SECRET>` correcto.
 
-`vercel.json` también declara el cron `*/5 * * * *` (funciona como red de seguridad cada minuto en Vercel Pro).
+> Nota: `vercel.json` ya no declara crons de Vercel (el plan Hobby solo permite crons diarios). El monitoreo se realiza exclusivamente vía cron-job.org.
 
 ## Scripts
 
