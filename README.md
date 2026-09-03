@@ -60,14 +60,17 @@ Activa **Google Provider** (SSO Connections) en la consola de Clerk. Para produc
 
 ### 4. Monitoreo (Cron)
 
-En **Vercel Hobby** los cron jobs solo corren 1 vez al día, por lo que para monitoreo real cada 5 minutos usa **cron-job.org** (gratuito):
+El monitoreo se dispara de forma externa mediante **cron-job.org** (gratuito), que hace un `GET` al endpoint `/api/cron/check`. La app **no** incluye un scheduler embebido; depende del trigger externo.
 
-1. Crea una cuenta en [cron-job.org](https://cron-job.org)
-2. Crea un cron job que haga **GET** a `https://tu-dominio/api/cron/check`
-3. Header: `Authorization: Bearer <CRON_SECRET>` (el valor de tu `.env`)
-4. Frecuencia: cada 5 minutos
+1. Guarda tu API key de cron-job.org (Console > Settings) en `CRONJOB_ORG_API_KEY` de tu `.env` (ya está en `.env.local`).
+2. Crea una cuenta en [cron-job.org](https://cron-job.org) y, usando la REST API (`PUT https://api.cron-job.org/jobs` con header `Authorization: Bearer <CRONJOB_ORG_API_KEY>`), crea un job:
+   - **URL**: `https://tu-dominio/api/cron/check`
+   - **Método**: GET
+   - **Header**: `Authorization: Bearer <CRON_SECRET>` (el valor de tu `.env`)
+   - **Frecuencia**: cada 5 minutos (`schedule.minutes = [0,5,10,...,55]`)
+3. El endpoint `/api/cron/check` rechaza peticiones sin el header `Authorization: Bearer <CRON_SECRET>` correcto.
 
-El endpoint también está configurado en `vercel.json` (funciona cada minuto en Vercel Pro).
+`vercel.json` también declara el cron `*/5 * * * *` (funciona como red de seguridad cada minuto en Vercel Pro).
 
 ## Scripts
 
