@@ -103,7 +103,7 @@ export default async function LandingPage() {
         </section>
 
         {/* Plans */}
-        <section className="mx-auto w-full max-w-[1440px] px-6 pt-16 lg:px-8">
+        <section id="planes" className="mx-auto w-full max-w-[1440px] px-6 pt-16 lg:px-8">
           <h2 className="text-3xl font-semibold tracking-[-0.01em] text-on-surface">
             Planes
           </h2>

@@ -21,9 +21,10 @@ export async function POST(request: Request) {
     const body = await request.json();
     const url = typeof body.url === "string" ? body.url.trim() : "";
     const name = typeof body.name === "string" ? body.name.trim() : null;
+    const minInterval = userId ? 1 : 5;
     const intervalMinutes =
       typeof body.intervalMinutes === "number" &&
-      body.intervalMinutes >= 1 &&
+      body.intervalMinutes >= minInterval &&
       body.intervalMinutes <= 60
         ? body.intervalMinutes
         : 5;

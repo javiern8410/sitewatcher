@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { MaterialIcon } from "@/components/dashboard/material-icon";
@@ -20,6 +21,9 @@ export function AddSiteForm({ isAuthenticated }: AddSiteFormProps) {
     sms: false,
   });
   const router = useRouter();
+
+  const isPublic = !isAuthenticated;
+  const minInterval = isPublic ? 5 : 1;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -134,52 +138,111 @@ export function AddSiteForm({ isAuthenticated }: AddSiteFormProps) {
           <input
             id="intervalSlider"
             type="range"
-            min={1}
+            min={minInterval}
             max={60}
             value={interval}
-            onChange={(e) => setInterval(Number(e.target.value))}
+            onChange={(e) =>
+              setInterval(Math.max(minInterval, Number(e.target.value)))
+            }
             className="h-2 w-full cursor-pointer appearance-none rounded-lg bg-surface-variant accent-primary"
           />
           <div className="flex justify-between px-1 text-xs text-outline">
-            <span>1 min</span>
+            <span>{minInterval} min</span>
             <span>60 mins</span>
           </div>
         </div>
       </section>
 
       {/* Notification Channels */}
-      <section className="space-y-4 pt-4">
-        <div className="mb-4 flex items-center gap-2 border-b border-surface-variant pb-2">
-          <MaterialIcon name="notifications_active" className="text-primary" />
-          <h2 className="text-2xl font-semibold text-on-surface">
-            Notification Channels
-          </h2>
+      {isAuthenticated ? (
+        <section className="space-y-4 pt-4">
+          <div className="mb-4 flex items-center gap-2 border-b border-surface-variant pb-2">
+            <MaterialIcon name="notifications_active" className="text-primary" />
+            <h2 className="text-2xl font-semibold text-on-surface">
+              Notification Channels
+            </h2>
+          </div>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            {(
+              [
+                { key: "email", icon: "mail", label: "Email" },
+                { key: "slack", icon: "tag", label: "Slack" },
+                { key: "sms", icon: "sms", label: "SMS" },
+              ] as const
+            ).map((ch) => (
+              <button
+                key={ch.key}
+                type="button"
+                onClick={() => toggleChannel(ch.key)}
+                className={
+                  "flex flex-col items-center justify-center rounded-lg border p-4 transition-all hover:bg-surface-container " +
+                  (channels[ch.key]
+                    ? "border-primary bg-primary/5 text-primary"
+                    : "border-surface-variant bg-surface-container-lowest text-on-surface-variant")
+                }
+              >
+                <MaterialIcon name={ch.icon} filled className="mb-2 text-[28px]" />
+                <span className="text-sm font-medium">{ch.label}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      ) : (
+        <section className="space-y-3 pt-4">
+          <div className="mb-4 flex items-center gap-2 border-b border-surface-variant pb-2">
+            <MaterialIcon name="notifications_active" className="text-outline" />
+            <h2 className="text-2xl font-semibold text-on-surface-variant">
+              Notification Channels
+            </h2>
+          </div>
+          <div className="flex items-center gap-2 rounded-lg border border-dashed border-outline-variant bg-surface-container-low/50 p-4">
+            <MaterialIcon name="lock" className="text-outline-variant" />
+            <p className="text-sm text-on-surface-variant">
+              Las alertas no están disponibles sin una cuenta.{" "}
+              <Link href="/sign-up" className="font-medium text-primary underline">
+                Regístrate gratis
+              </Link>{" "}
+              para activar notificaciones por email, Slack y SMS.
+            </p>
+          </div>
+        </section>
+      )}
+
+      {/* Upsell para usuarios públicos */}
+      {isPublic && (
+        <div className="mt-2 rounded-xl border border-primary/30 bg-primary/5 p-4">
+          <div className="flex items-start gap-3">
+            <MaterialIcon name="workspace_premium" className="mt-0.5 text-primary" />
+            <div className="space-y-2">
+              <p className="text-sm font-semibold text-on-surface">
+                Desbloquea todo con una cuenta
+              </p>
+              <p className="text-sm text-on-surface-variant">
+                Con el plan gratuito obtienes un dashboard privado y chequeos cada 5
+                minutos. El plan{" "}
+                <span className="font-medium text-on-surface">Pro</span> añade
+                alertas por email y un historial de 30 días.
+              </p>
+              <div className="flex flex-wrap gap-3 pt-1">
+                <Link
+                  href="/sign-up"
+                  className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-fixed-variant"
+                >
+                  <MaterialIcon name="person_add" />
+                  Registrarme gratis
+                </Link>
+                <Link
+                  href="/#planes"
+                  className="inline-flex items-center gap-2 rounded-lg border border-primary px-4 py-2 text-sm font-semibold text-primary transition-colors hover:bg-primary/10"
+                >
+                  <MaterialIcon name="payments" />
+                  Ver planes Pro
+                </Link>
+              </div>
+            </div>
+          </div>
         </div>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-          {(
-            [
-              { key: "email", icon: "mail", label: "Email" },
-              { key: "slack", icon: "tag", label: "Slack" },
-              { key: "sms", icon: "sms", label: "SMS" },
-            ] as const
-          ).map((ch) => (
-            <button
-              key={ch.key}
-              type="button"
-              onClick={() => toggleChannel(ch.key)}
-              className={
-                "flex flex-col items-center justify-center rounded-lg border p-4 transition-all hover:bg-surface-container " +
-                (channels[ch.key]
-                  ? "border-primary bg-primary/5 text-primary"
-                  : "border-surface-variant bg-surface-container-lowest text-on-surface-variant")
-              }
-            >
-              <MaterialIcon name={ch.icon} filled className="mb-2 text-[28px]" />
-              <span className="text-sm font-medium">{ch.label}</span>
-            </button>
-          ))}
-        </div>
-      </section>
+      )}
 
       {/* Primary Action */}
       <div className="mt-6 border-t border-surface-variant pt-6">
