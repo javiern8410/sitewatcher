@@ -1,3 +1,4 @@
+import { clerkClient } from "@clerk/nextjs/server";
 import { getDb } from "@/infrastructure/db";
 import { sites, checks } from "@/infrastructure/db/schema";
 import {
@@ -11,7 +12,7 @@ import {
 } from "drizzle-orm";
 import type { SiteWithStats, DashboardData, Check } from "@/domain/types";
 import { getLimitsForPlan, type PlanTier } from "@/domain/plans";
-import { getUserByClerkId } from "./user-service";
+import { getUserByClerkId, getOrCreateUser } from "./user-service";
 
 export async function createSite(
   url: string,
@@ -24,18 +25,25 @@ export async function createSite(
   let expiresAt: Date | null = null;
 
   if (clerkId) {
-    const user = await getUserByClerkId(clerkId);
-    if (user) {
-      userId = user.id;
-      const limits = getLimitsForPlan(user.plan as PlanTier);
-      const siteCount = await db
-        .select({ count: drizzleCount() })
-        .from(sites)
-        .where(eq(sites.userId, user.id));
+    let user = await getUserByClerkId(clerkId);
+    if (!user) {
+      const client = await clerkClient();
+      const clerkUser = await client.users.getUser(clerkId);
+      const email =
+        clerkUser.primaryEmailAddress?.emailAddress ??
+        clerkUser.emailAddresses?.[0]?.emailAddress ??
+        "";
+      user = await getOrCreateUser(clerkId, email);
+    }
+    userId = user.id;
+    const limits = getLimitsForPlan(user.plan as PlanTier);
+    const siteCount = await db
+      .select({ count: drizzleCount() })
+      .from(sites)
+      .where(eq(sites.userId, user.id));
 
-      if (siteCount[0].count >= limits.maxSites) {
-        throw new Error(`Plan ${user.plan} allows max ${limits.maxSites} sites`);
-      }
+    if (siteCount[0].count >= limits.maxSites) {
+      throw new Error(`Plan ${user.plan} allows max ${limits.maxSites} sites`);
     }
   } else {
     expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
