@@ -21,6 +21,12 @@ export async function POST(request: Request) {
     const body = await request.json();
     const url = typeof body.url === "string" ? body.url.trim() : "";
     const name = typeof body.name === "string" ? body.name.trim() : null;
+    const intervalMinutes =
+      typeof body.intervalMinutes === "number" &&
+      body.intervalMinutes >= 1 &&
+      body.intervalMinutes <= 60
+        ? body.intervalMinutes
+        : 5;
 
     if (!url) {
       return NextResponse.json({ error: "URL es requerida" }, { status: 400 });
@@ -42,7 +48,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Solo se permiten URLs http(s)" }, { status: 400 });
     }
 
-    const site = await createSite(parsed.toString(), name, userId ?? null);
+    const site = await createSite(parsed.toString(), name, userId ?? null, intervalMinutes);
     return NextResponse.json(site, { status: 201 });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Error del servidor";

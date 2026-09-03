@@ -1,38 +1,53 @@
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
 import { Show, SignInButton, SignUpButton, UserButton } from "@clerk/nextjs";
+import { MaterialIcon } from "@/components/dashboard/material-icon";
 
-export function Navbar() {
+interface NavbarProps {
+  hideActions?: boolean;
+}
+
+export function Navbar({ hideActions }: NavbarProps) {
   return (
-    <header className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-        <Link href="/" className="flex items-center gap-2">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-lg font-bold text-primary-foreground">
-            S
+    <header className="sticky top-0 z-40 border-b border-black/5 bg-surface/60 backdrop-blur-2xl">
+      <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between px-6 lg:px-8">
+        <Link href="/" className="flex items-center gap-3">
+          <span className="flex h-8 w-8 items-center justify-center rounded bg-primary text-on-primary">
+            <MaterialIcon name="monitor_heart" filled />
           </span>
-          <span className="text-lg font-semibold tracking-tight">SiteWatcher</span>
+          <span className="text-[24px] font-bold tracking-tight text-primary">
+            SiteHealth
+          </span>
         </Link>
 
-        <nav className="flex items-center gap-4">
-          <Show when="signed-in">
-            <Link href="/dashboard">
-              <Button variant="outline" size="sm">
+        {!hideActions && (
+          <nav className="flex items-center gap-4">
+            <Show when="signed-in">
+              <Link
+                href="/dashboard"
+                className="rounded-lg bg-primary/10 px-4 py-2 text-sm font-semibold text-primary transition-colors hover:bg-primary/20"
+              >
                 Mi dashboard
-              </Button>
-            </Link>
-            <UserButton />
-          </Show>
-          <Show when="signed-out">
-            <SignInButton mode="modal">
-              <Button variant="ghost" size="sm">
-                Iniciar sesión
-              </Button>
-            </SignInButton>
-            <SignUpButton mode="modal">
-              <Button size="sm">Registrarse</Button>
-            </SignUpButton>
-          </Show>
-        </nav>
+              </Link>
+              <UserButton
+                appearance={{
+                  elements: { avatarBox: "h-9 w-9 rounded-full" },
+                }}
+              />
+            </Show>
+            <Show when="signed-out">
+              <SignInButton mode="modal">
+                <button className="px-3 py-2 text-sm font-medium text-on-surface-variant transition-colors hover:text-primary">
+                  Iniciar sesión
+                </button>
+              </SignInButton>
+              <SignUpButton mode="modal">
+                <button className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-on-primary shadow-sm transition-colors hover:bg-on-primary-container">
+                  Registrarse
+                </button>
+              </SignUpButton>
+            </Show>
+          </nav>
+        )}
       </div>
     </header>
   );

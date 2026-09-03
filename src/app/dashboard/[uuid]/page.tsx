@@ -1,9 +1,9 @@
-import { redirect } from "next/navigation";
+import { redirect, notFound } from "next/navigation";
 import { auth } from "@clerk/nextjs/server";
 import { getSiteByUuid, getDashboardData } from "@/application/site-service";
 import { getUserByClerkId } from "@/application/user-service";
 import SiteDashboard from "@/components/dashboard/site-dashboard";
-import { notFound } from "next/navigation";
+import { getDashboardUser } from "@/components/dashboard/get-user";
 
 export const dynamic = "force-dynamic";
 
@@ -25,8 +25,11 @@ export default async function PrivateSiteDashboardPage({
     if (!isOwner) notFound();
   }
 
-  const data = await getDashboardData(uuid);
+  const [data, dashUser] = await Promise.all([
+    getDashboardData(uuid),
+    getDashboardUser(),
+  ]);
   if (!data) notFound();
 
-  return <SiteDashboard data={data} />;
+  return <SiteDashboard data={data} user={dashUser} />;
 }

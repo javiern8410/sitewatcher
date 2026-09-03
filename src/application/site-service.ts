@@ -1,6 +1,14 @@
 import { getDb } from "@/infrastructure/db";
 import { sites, checks } from "@/infrastructure/db/schema";
-import { eq, desc, and, gte, count as drizzleCount, sql } from "drizzle-orm";
+import {
+  eq,
+  desc,
+  and,
+  gte,
+  inArray,
+  count as drizzleCount,
+  sql,
+} from "drizzle-orm";
 import type { SiteWithStats, DashboardData, Check } from "@/domain/types";
 import { getLimitsForPlan, type PlanTier } from "@/domain/plans";
 import { getUserByClerkId } from "./user-service";
@@ -8,7 +16,8 @@ import { getUserByClerkId } from "./user-service";
 export async function createSite(
   url: string,
   name: string | null,
-  clerkId: string | null
+  clerkId: string | null,
+  intervalMinutes = 5
 ) {
   const db = getDb();
   let userId: string | null = null;
@@ -39,6 +48,7 @@ export async function createSite(
       name,
       userId,
       isPublic: true,
+      intervalMinutes,
       expiresAt,
     })
     .returning();
@@ -167,4 +177,27 @@ export async function cleanupExpiredSites() {
   await db
     .delete(sites)
     .where(and(sql`${sites.expiresAt} IS NOT NULL`, sql`${sites.expiresAt} < ${now}`));
+}
+
+export async function getRecentChecksByUser(
+  clerkId: string,
+  limit = 30
+): Promise<Check[]> {
+  const db = getDb();
+  const user = await getUserByClerkId(clerkId);
+  if (!user) return [];
+
+  const userSites = await db
+    .select()
+    .from(sites)
+    .where(eq(sites.userId, user.id));
+  if (userSites.length === 0) return [];
+
+  const siteIds = userSites.map((s) => s.id);
+  return (await db
+    .select()
+    .from(checks)
+    .where(inArray(checks.siteId, siteIds))
+    .orderBy(desc(checks.checkedAt))
+    .limit(limit)) as Check[];
 }

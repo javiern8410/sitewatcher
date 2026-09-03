@@ -3,9 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { MaterialIcon } from "@/components/dashboard/material-icon";
 
 interface AddSiteFormProps {
   isAuthenticated: boolean;
@@ -14,7 +12,13 @@ interface AddSiteFormProps {
 export function AddSiteForm({ isAuthenticated }: AddSiteFormProps) {
   const [url, setUrl] = useState("");
   const [name, setName] = useState("");
+  const [interval, setInterval] = useState(5);
   const [loading, setLoading] = useState(false);
+  const [channels, setChannels] = useState<Record<string, boolean>>({
+    email: true,
+    slack: false,
+    sms: false,
+  });
   const router = useRouter();
 
   async function handleSubmit(e: React.FormEvent) {
@@ -26,7 +30,11 @@ export function AddSiteForm({ isAuthenticated }: AddSiteFormProps) {
       const res = await fetch("/api/sites", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: url.trim(), name: name.trim() || null }),
+        body: JSON.stringify({
+          url: url.trim(),
+          name: name.trim() || null,
+          intervalMinutes: interval,
+        }),
       });
 
       const data = await res.json();
@@ -38,6 +46,7 @@ export function AddSiteForm({ isAuthenticated }: AddSiteFormProps) {
       toast.success("Sitio agregado correctamente");
       setUrl("");
       setName("");
+      setInterval(5);
       router.refresh();
 
       if (!isAuthenticated) {
@@ -52,31 +61,137 @@ export function AddSiteForm({ isAuthenticated }: AddSiteFormProps) {
     }
   }
 
+  const toggleChannel = (key: keyof typeof channels) =>
+    setChannels((c) => ({ ...c, [key]: !c[key] }));
+
   return (
-    <form onSubmit={handleSubmit} className="space-y-3">
-      <div className="space-y-1.5">
-        <Label htmlFor="site-name">Nombre (opcional)</Label>
-        <Input
-          id="site-name"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="Mi sitio web"
-        />
+    <form onSubmit={handleSubmit} className="space-y-6">
+      {/* Basic Info Section */}
+      <section className="space-y-4">
+        <div className="mb-4 flex items-center gap-2 border-b border-surface-variant pb-2">
+          <MaterialIcon name="language" className="text-primary" />
+          <h2 className="text-2xl font-semibold text-on-surface">Endpoint Target</h2>
+        </div>
+        <div>
+          <label
+            htmlFor="monitorName"
+            className="mb-1 block text-sm font-medium text-on-surface-variant"
+          >
+            Nombre descriptivo
+          </label>
+          <input
+            id="monitorName"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="e.g., Production API"
+            type="text"
+            className="w-full rounded-lg border border-surface-variant bg-surface-container-lowest px-4 py-3 text-base text-on-surface shadow-sm transition-all placeholder:text-outline focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+          />
+        </div>
+        <div>
+          <label
+            htmlFor="monitorUrl"
+            className="mb-1 block text-sm font-medium text-on-surface-variant"
+          >
+            URL de destino
+          </label>
+          <div className="relative">
+            <MaterialIcon
+              name="link"
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-outline-variant"
+            />
+            <input
+              id="monitorUrl"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              placeholder="https://api.example.com/health"
+              type="url"
+              required
+              className="w-full rounded-lg border border-surface-variant bg-surface-container-lowest py-3 pl-11 pr-4 text-base text-on-surface shadow-sm transition-all placeholder:text-outline focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* Monitoring Parameters */}
+      <section className="space-y-4 pt-4">
+        <div className="mb-4 flex items-center gap-2 border-b border-surface-variant pb-2">
+          <MaterialIcon name="tune" className="text-primary" />
+          <h2 className="text-2xl font-semibold text-on-surface">
+            Monitoring Parameters
+          </h2>
+        </div>
+
+        <div className="space-y-4 rounded-lg border border-white/60 bg-surface-container-low/50 p-4">
+          <div className="flex items-center justify-between">
+            <label htmlFor="intervalSlider" className="text-sm font-medium text-on-surface">
+              Check Interval
+            </label>
+            <span className="rounded-full bg-primary/10 px-3 py-1 text-sm font-medium text-primary">
+              {interval} minute{interval > 1 ? "s" : ""}
+            </span>
+          </div>
+          <input
+            id="intervalSlider"
+            type="range"
+            min={1}
+            max={60}
+            value={interval}
+            onChange={(e) => setInterval(Number(e.target.value))}
+            className="h-2 w-full cursor-pointer appearance-none rounded-lg bg-surface-variant accent-primary"
+          />
+          <div className="flex justify-between px-1 text-xs text-outline">
+            <span>1 min</span>
+            <span>60 mins</span>
+          </div>
+        </div>
+      </section>
+
+      {/* Notification Channels */}
+      <section className="space-y-4 pt-4">
+        <div className="mb-4 flex items-center gap-2 border-b border-surface-variant pb-2">
+          <MaterialIcon name="notifications_active" className="text-primary" />
+          <h2 className="text-2xl font-semibold text-on-surface">
+            Notification Channels
+          </h2>
+        </div>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+          {(
+            [
+              { key: "email", icon: "mail", label: "Email" },
+              { key: "slack", icon: "tag", label: "Slack" },
+              { key: "sms", icon: "sms", label: "SMS" },
+            ] as const
+          ).map((ch) => (
+            <button
+              key={ch.key}
+              type="button"
+              onClick={() => toggleChannel(ch.key)}
+              className={
+                "flex flex-col items-center justify-center rounded-lg border p-4 transition-all hover:bg-surface-container " +
+                (channels[ch.key]
+                  ? "border-primary bg-primary/5 text-primary"
+                  : "border-surface-variant bg-surface-container-lowest text-on-surface-variant")
+              }
+            >
+              <MaterialIcon name={ch.icon} filled className="mb-2 text-[28px]" />
+              <span className="text-sm font-medium">{ch.label}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* Primary Action */}
+      <div className="mt-6 border-t border-surface-variant pt-6">
+        <button
+          type="submit"
+          disabled={loading}
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-4 text-2xl font-semibold text-on-primary shadow-[0_4px_14px_rgba(0,107,95,0.3)] transition-all duration-300 hover:-translate-y-0.5 hover:bg-primary-fixed-variant hover:shadow-[0_6px_20px_rgba(0,107,95,0.4)]"
+        >
+          <MaterialIcon name="rocket_launch" />
+          {loading ? "Agregando..." : "Empezar a monitorear"}
+        </button>
       </div>
-      <div className="space-y-1.5">
-        <Label htmlFor="site-url">URL del sitio</Label>
-        <Input
-          id="site-url"
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
-          placeholder="https://mi-sitio.com"
-          type="url"
-          required
-        />
-      </div>
-      <Button type="submit" className="w-full" disabled={loading}>
-        {loading ? "Agregando..." : "Empezar a monitorear"}
-      </Button>
     </form>
   );
 }

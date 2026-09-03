@@ -67,7 +67,7 @@ export async function runChecks() {
     .where(
       and(
         sql`(${sites.expiresAt} IS NULL OR ${sites.expiresAt} > ${now})`,
-        sql`(${sites.lastCheckedAt} IS NULL OR ${sites.lastCheckedAt} < ${now} - (${sites.intervalMinutes} * interval '1 minute'))`
+        sql`(${sites.lastCheckedAt} IS NULL OR (${now} - ${sites.lastCheckedAt}) > (${sites.intervalMinutes} * interval '1 minute'))`
       )
     )
     .limit(100);
