@@ -41,3 +41,32 @@ export interface DashboardData {
     criticalChecks: number;
   };
 }
+
+export interface Audit {
+  id: string;
+  siteId: string;
+  runAt: Date;
+  performance: number | null;
+  accessibility: number | null;
+  bestPractices: number | null;
+  seo: number | null;
+  lcpMs: number | null;
+  cls: number | null;
+  inpMs: number | null;
+  fcpMs: number | null;
+  tbtMs: number | null;
+  mobile: boolean;
+  error: string | null;
+}
+
+export interface SslInfo {
+  id: string;
+  siteId: string;
+  checkAt: Date;
+  valid: boolean;
+  issuer: string | null;
+  validFrom: Date | null;
+  validTo: Date | null;
+  daysLeft: number | null;
+  error: string | null;
+}

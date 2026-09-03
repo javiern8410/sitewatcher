@@ -69,7 +69,8 @@ El monitoreo se dispara de forma externa mediante **cron-job.org** (gratuito), q
    - **Header**: `Authorization: Bearer <CRON_SECRET>` (el valor de tu `.env`)
    - **Frecuencia**: cada 5 minutos (`schedule.minutes = [0,5,10,...,55]`)
    - Job de producción ya creado: **jobId `8378210`**
-3. El endpoint `/api/cron/check` rechaza peticiones sin el header `Authorization: Bearer <CRON_SECRET>` correcto.
+3. Job opcional de **insights** (SSL + readiness de audit) en `/api/cron/audit`, cada 6h (`hours=[3,9,15,21]`, jobId `8378526`).
+4. El endpoint `/api/cron/check` rechaza peticiones sin el header `Authorization: Bearer <CRON_SECRET>` correcto.
 
 > Nota: `vercel.json` ya no declara crons de Vercel (el plan Hobby solo permite crons diarios). El monitoreo se realiza exclusivamente vía cron-job.org.
 
@@ -102,7 +103,19 @@ npx drizzle-kit studio     # UI para ver la DB
 | Intervalo | 5 min | 5 min | 5 min | 1 min |
 | Historial | 24h | 7 días | 30 días | 90 días |
 | Dashboard privado | ❌ | ✅ | ✅ | ✅ |
+| SSL check | ❌ | ✅ | ✅ | ✅ |
+| Lighthouse (Core Web Vitals) | ❌ | ✅ | ✅ | ✅ |
 | Alertas email | ❌ | ❌ | ✅ | ✅ |
 | Alertas webhook | ❌ | ❌ | ❌ | ✅ |
 
 > **Aviso a usuarios**: Sin registrarte, tu dashboard y enlace quedan **públicos** en `/public/{uuid}`. El registro publicado caduca a las 24 horas. Regístrate para tener un dashboard privado y persistente.
+
+## Características (Insights)
+
+Además del uptime, cada sitio incluye un panel **Insights** con:
+
+- **Lighthouse / Core Web Vitals** (vía [PageSpeed Insights API](https://developers.google.com/speed/docs/insights/v5/get-started)): LCP, CLS, INP, TBT + scores de Performance, Accesibilidad, Prácticas y SEO. Botón **Run Audit** a demanda.
+- **SSL Certificate**: verificación nativa TLS del dominio (emisor, validez, días para expirar, barra de riesgo). Botón **Check SSL**.
+- Ambas métricas se guardan por sitio y se actualizan con el cron `/api/cron/audit`.
+
+> Configura `PAGESPEED_API_KEY` (opcional) en el deploy para subir la cuota de auditorías. Sin key se usa la cuota gratuita de la API.

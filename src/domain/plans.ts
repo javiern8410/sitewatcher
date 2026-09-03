@@ -11,6 +11,7 @@ export interface PlanLimits {
   hasSslCheck: boolean;
   hasMultiRegion: boolean;
   hasDetailedResponseTime: boolean;
+  hasLighthouse: boolean;
 }
 
 export const PLAN_LIMITS: Record<PlanTier, PlanLimits> = {
@@ -25,6 +26,7 @@ export const PLAN_LIMITS: Record<PlanTier, PlanLimits> = {
     hasSslCheck: true,
     hasMultiRegion: false,
     hasDetailedResponseTime: false,
+    hasLighthouse: true,
   },
   pro: {
     maxSites: 15,
@@ -37,6 +39,7 @@ export const PLAN_LIMITS: Record<PlanTier, PlanLimits> = {
     hasSslCheck: true,
     hasMultiRegion: false,
     hasDetailedResponseTime: true,
+    hasLighthouse: true,
   },
   premium: {
     maxSites: Infinity,
@@ -49,6 +52,7 @@ export const PLAN_LIMITS: Record<PlanTier, PlanLimits> = {
     hasSslCheck: true,
     hasMultiRegion: true,
     hasDetailedResponseTime: true,
+    hasLighthouse: true,
   },
 };
 
@@ -63,6 +67,7 @@ export const GUEST_PLAN: PlanLimits = {
   hasSslCheck: false,
   hasMultiRegion: false,
   hasDetailedResponseTime: false,
+  hasLighthouse: false,
 };
 
 export const PLAN_PRICES: Record<string, { monthly: number; yearly: number }> = {

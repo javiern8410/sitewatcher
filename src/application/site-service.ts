@@ -77,6 +77,14 @@ async function resolveOwnedSite(id: string, clerkId: string) {
   return site;
 }
 
+export async function getSiteForViewer(uuid: string, clerkId: string | null) {
+  const site = await getSiteByUuid(uuid);
+  if (!site) return null;
+  if (site.isPublic) return site;
+  if (!clerkId) return null;
+  return resolveOwnedSite(uuid, clerkId);
+}
+
 export async function updateSite(
   id: string,
   clerkId: string,

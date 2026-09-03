@@ -59,3 +59,50 @@ export const checks = pgTable(
     index("idx_checks_site_checked").on(table.siteId, table.checkedAt),
   ]
 );
+
+export const audits = pgTable(
+  "audits",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    siteId: uuid("site_id")
+      .notNull()
+      .references(() => sites.id, { onDelete: "cascade" }),
+    runAt: timestamp("run_at", { withTimezone: true }).defaultNow().notNull(),
+    performance: integer("performance"),
+    accessibility: integer("accessibility"),
+    bestPractices: integer("best_practices"),
+    seo: integer("seo"),
+    lcpMs: integer("lcp_ms"),
+    cls: integer("cls"),
+    inpMs: integer("inp_ms"),
+    fcpMs: integer("fcp_ms"),
+    tbtMs: integer("tbt_ms"),
+    mobile: boolean("mobile").default(true).notNull(),
+    error: text("error"),
+  },
+  (table) => [
+    index("idx_audits_site_id").on(table.siteId),
+    index("idx_audits_run_at").on(table.runAt),
+  ]
+);
+
+export const sslCerts = pgTable(
+  "ssl_certs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    siteId: uuid("site_id")
+      .notNull()
+      .references(() => sites.id, { onDelete: "cascade" }),
+    checkAt: timestamp("check_at", { withTimezone: true }).defaultNow().notNull(),
+    valid: boolean("valid").notNull().default(false),
+    issuer: text("issuer"),
+    validFrom: timestamp("valid_from", { withTimezone: true }),
+    validTo: timestamp("valid_to", { withTimezone: true }),
+    daysLeft: integer("days_left"),
+    error: text("error"),
+  },
+  (table) => [
+    index("idx_ssl_certs_site_id").on(table.siteId),
+    index("idx_ssl_certs_check_at").on(table.checkAt),
+  ]
+);
