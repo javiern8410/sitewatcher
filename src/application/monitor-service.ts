@@ -98,3 +98,40 @@ export async function runChecks() {
 
   return { total: allSites.length, succeeded, failed };
 }
+
+export async function checkSiteById(
+  siteId: string
+): Promise<{ ran: boolean; reason?: "not_found" | "not_due" }> {
+  const db = getDb();
+  const now = new Date();
+
+  const [site] = await db.select().from(sites).where(eq(sites.id, siteId)).limit(1);
+  if (!site) return { ran: false, reason: "not_found" };
+
+  if (site.expiresAt && site.expiresAt <= now) {
+    return { ran: false, reason: "not_due" };
+  }
+
+  const notDue =
+    site.lastCheckedAt !== null &&
+    now.getTime() - site.lastCheckedAt.getTime() < site.intervalMinutes * 60 * 1000;
+
+  if (notDue) return { ran: false, reason: "not_due" };
+
+  const result = await probeSite(site.url);
+
+  await db.insert(checks).values({
+    siteId: site.id,
+    status: result.status,
+    statusCode: result.statusCode,
+    responseMs: result.responseMs,
+    error: result.error,
+  });
+
+  await db
+    .update(sites)
+    .set({ lastCheckedAt: now })
+    .where(eq(sites.id, site.id));
+
+  return { ran: true };
+}

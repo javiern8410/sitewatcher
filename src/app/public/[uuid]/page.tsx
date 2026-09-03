@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { getSiteByUuid, getDashboardData } from "@/application/site-service";
+import { checkSiteById } from "@/application/monitor-service";
 import SiteDashboard from "@/components/dashboard/site-dashboard";
 import { Navbar } from "@/components/landing/navbar";
 
@@ -15,6 +16,8 @@ export default async function PublicSiteDashboardPage({
   if (!site) notFound();
 
   if (!site.isPublic) notFound();
+
+  await checkSiteById(uuid);
 
   const data = await getDashboardData(uuid);
   if (!data) notFound();
