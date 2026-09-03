@@ -2,6 +2,7 @@ import type { User } from "@clerk/nextjs/server";
 import { DashboardShell } from "./shell";
 import { MaterialIcon } from "./material-icon";
 import SiteInsights from "./site-insights";
+import SitePreview from "./site-preview";
 import type { DashboardData, Check, Audit, SslInfo } from "@/domain/types";
 import { formatMs, formatUptime, timeAgo } from "@/domain/utils";
 
@@ -10,9 +11,16 @@ interface SiteDashboardProps {
   user?: User | null;
   audit?: Audit | null;
   ssl?: SslInfo | null;
+  hasPreview?: boolean;
 }
 
-export default function SiteDashboard({ data, user, audit, ssl }: SiteDashboardProps) {
+export default function SiteDashboard({
+  data,
+  user,
+  audit,
+  ssl,
+  hasPreview = false,
+}: SiteDashboardProps) {
   const { site, checks, stats } = data;
   const lastCheck = checks[0];
   const up = lastCheck?.status === "ok";
@@ -75,6 +83,17 @@ export default function SiteDashboard({ data, user, audit, ssl }: SiteDashboardP
             </button>
           </div>
         </div>
+
+        <SitePreview
+          siteId={site.id}
+          title={site.ogTitle}
+          description={site.ogDescription}
+          ogImage={site.ogImage}
+          favicon={site.favicon}
+          url={site.url}
+          updatedAt={site.previewUpdatedAt}
+          hasPreview={hasPreview}
+        />
 
         <SiteInsights siteId={site.id} initialAudit={audit ?? null} initialSsl={ssl ?? null} />
 

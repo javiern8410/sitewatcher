@@ -104,6 +104,7 @@ npx drizzle-kit studio     # UI para ver la DB
 | Historial | 24h | 7 días | 30 días | 90 días |
 | Dashboard privado | ❌ | ✅ | ✅ | ✅ |
 | SSL check | ❌ | ✅ | ✅ | ✅ |
+| Vista previa (OpenGraph) | ❌ | ❌ | ✅ | ✅ |
 | Lighthouse (Core Web Vitals) | ❌ | ✅ | ✅ | ✅ |
 | Alertas email | ❌ | ❌ | ✅ | ✅ |
 | Alertas webhook | ❌ | ❌ | ❌ | ✅ |
@@ -116,6 +117,7 @@ Además del uptime, cada sitio incluye un panel **Insights** con:
 
 - **Lighthouse / Core Web Vitals** (vía [PageSpeed Insights API](https://developers.google.com/speed/docs/insights/v5/get-started)): LCP, CLS, INP, TBT + scores de Performance, Accesibilidad, Prácticas y SEO. Botón **Run Audit** a demanda.
 - **SSL Certificate**: verificación nativa TLS del dominio (emisor, validez, días para expirar, barra de riesgo). Botón **Check SSL**.
+- **Vista previa (OpenGraph)**: miniatura del sitio vía su imagen `og:image`, junto con título, descripción y favicon extraídos del HTML. Botón **Actualizar** a demanda (planes Pro/Premium).
 - Ambas métricas se guardan por sitio y se actualizan con el cron `/api/cron/audit`.
 
 > Configura `PAGESPEED_API_KEY` (opcional) en el deploy para subir la cuota de auditorías. Sin key se usa la cuota gratuita de la API.

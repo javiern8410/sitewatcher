@@ -33,7 +33,7 @@ export default async function PublicSiteDashboardPage({
       <Navbar />
       <main className="flex-1 bg-neutral-50">
         <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-          <SiteDashboard data={data} audit={audit} ssl={ssl} />
+          <SiteDashboard data={data} audit={audit} ssl={ssl} hasPreview={false} />
         </div>
       </main>
     </>

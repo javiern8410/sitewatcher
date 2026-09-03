@@ -12,6 +12,7 @@ export interface PlanLimits {
   hasMultiRegion: boolean;
   hasDetailedResponseTime: boolean;
   hasLighthouse: boolean;
+  hasPreview: boolean;
 }
 
 export const PLAN_LIMITS: Record<PlanTier, PlanLimits> = {
@@ -27,6 +28,7 @@ export const PLAN_LIMITS: Record<PlanTier, PlanLimits> = {
     hasMultiRegion: false,
     hasDetailedResponseTime: false,
     hasLighthouse: true,
+    hasPreview: false,
   },
   pro: {
     maxSites: 15,
@@ -40,6 +42,7 @@ export const PLAN_LIMITS: Record<PlanTier, PlanLimits> = {
     hasMultiRegion: false,
     hasDetailedResponseTime: true,
     hasLighthouse: true,
+    hasPreview: true,
   },
   premium: {
     maxSites: Infinity,
@@ -53,6 +56,7 @@ export const PLAN_LIMITS: Record<PlanTier, PlanLimits> = {
     hasMultiRegion: true,
     hasDetailedResponseTime: true,
     hasLighthouse: true,
+    hasPreview: true,
   },
 };
 
@@ -68,6 +72,7 @@ export const GUEST_PLAN: PlanLimits = {
   hasMultiRegion: false,
   hasDetailedResponseTime: false,
   hasLighthouse: false,
+  hasPreview: false,
 };
 
 export const PLAN_PRICES: Record<string, { monthly: number; yearly: number }> = {

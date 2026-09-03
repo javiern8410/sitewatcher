@@ -7,6 +7,11 @@ export interface Site {
   name: string | null;
   isPublic: boolean;
   intervalMinutes: number;
+  ogTitle: string | null;
+  ogDescription: string | null;
+  ogImage: string | null;
+  favicon: string | null;
+  previewUpdatedAt: Date | null;
   createdAt: Date;
   expiresAt: Date | null;
 }

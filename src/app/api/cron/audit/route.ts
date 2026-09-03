@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { refreshSslForAll } from "@/application/ssl-service";
+import { refreshPreviewForAll } from "@/application/preview-service";
 import { getDb } from "@/infrastructure/db";
 import { sites, audits } from "@/infrastructure/db/schema";
 import { sql } from "drizzle-orm";
@@ -16,6 +17,7 @@ export async function GET(request: Request) {
 
   try {
     const sslResult = await refreshSslForAll(12);
+    const previewResult = await refreshPreviewForAll(168);
 
     const db = getDb();
     const dueSites = await db
@@ -31,6 +33,7 @@ export async function GET(request: Request) {
 
     return NextResponse.json({
       ssl: sslResult,
+      previews: previewResult,
       auditsPending: dueSites.length,
     });
   } catch (err) {
