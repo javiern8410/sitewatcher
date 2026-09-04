@@ -295,10 +295,6 @@
   .chart-bar-down {
     background-color: var(--color-error-container);
   }
-  .chart-bar-empty {
-    background-color: var(--color-surface-container-highest, var(--color-surface-container));
-    opacity: 0.4;
-  }
   .material-symbols-outlined {
     font-family: "Material Symbols Outlined";
     font-weight: normal;
