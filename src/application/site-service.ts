@@ -4,8 +4,11 @@ import { sites, checks } from "@/infrastructure/db/schema";
 import {
   eq,
   desc,
+  asc,
   and,
   gte,
+  lte,
+  ne,
   inArray,
   count as drizzleCount,
   sql,
@@ -200,12 +203,25 @@ export async function getDashboardData(uuid: string): Promise<DashboardData | nu
 
   const db = getDb();
   const now = new Date();
-  const twentyFourHoursAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+  const dayMs = 24 * 60 * 60 * 1000;
+  const thirtyDaysAgo = new Date(now.getTime() - 30 * dayMs);
+
+  const [oldestCheck] = await db
+    .select({ checkedAt: checks.checkedAt })
+    .from(checks)
+    .where(eq(checks.siteId, uuid))
+    .orderBy(asc(checks.checkedAt))
+    .limit(1);
+
+  let windowStart = thirtyDaysAgo;
+  if (oldestCheck?.checkedAt && oldestCheck.checkedAt > thirtyDaysAgo) {
+    windowStart = oldestCheck.checkedAt;
+  }
 
   const siteChecks = (await db
     .select()
     .from(checks)
-    .where(and(eq(checks.siteId, uuid), gte(checks.checkedAt, twentyFourHoursAgo)))
+    .where(and(eq(checks.siteId, uuid), gte(checks.checkedAt, windowStart)))
     .orderBy(desc(checks.checkedAt))) as Check[];
 
   const okChecks = siteChecks.filter((c) => c.status === "ok").length;
@@ -261,4 +277,43 @@ export async function getRecentChecksByUser(
     .where(inArray(checks.siteId, siteIds))
     .orderBy(desc(checks.checkedAt))
     .limit(limit)) as Check[];
+}
+
+export interface AlertFilter {
+  siteId?: string;
+  from?: Date;
+  to?: Date;
+  limit?: number;
+}
+
+export async function getAlertsByUser(
+  clerkId: string,
+  filter: AlertFilter = {}
+): Promise<Check[]> {
+  const db = getDb();
+  const user = await getUserByClerkId(clerkId);
+  if (!user) return [];
+
+  const userSites = await db
+    .select()
+    .from(sites)
+    .where(eq(sites.userId, user.id));
+  if (userSites.length === 0) return [];
+
+  const siteIds = filter.siteId
+    ? userSites.filter((s) => s.id === filter.siteId).map((s) => s.id)
+    : userSites.map((s) => s.id);
+  if (siteIds.length === 0) return [];
+
+  const conditions = [inArray(checks.siteId, siteIds), ne(checks.status, "ok")];
+  const from = filter.from ?? new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+  conditions.push(gte(checks.checkedAt, from));
+  if (filter.to) conditions.push(lte(checks.checkedAt, filter.to));
+
+  return (await db
+    .select()
+    .from(checks)
+    .where(and(...conditions))
+    .orderBy(desc(checks.checkedAt))
+    .limit(filter.limit ?? 100)) as Check[];
 }

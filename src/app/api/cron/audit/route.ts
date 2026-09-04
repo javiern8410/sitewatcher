@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { refreshSslForAll } from "@/application/ssl-service";
 import { refreshPreviewForAll } from "@/application/preview-service";
+import { runAuditForSite } from "@/application/audit-service";
 import { getDb } from "@/infrastructure/db";
 import { sites, audits } from "@/infrastructure/db/schema";
 import { sql } from "drizzle-orm";
@@ -8,6 +9,8 @@ import { sql } from "drizzle-orm";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
+
+const AUDIT_BATCH_LIMIT = 3;
 
 export async function GET(request: Request) {
   const authHeader = request.headers.get("authorization");
@@ -29,12 +32,35 @@ export async function GET(request: Request) {
           WHERE a.site_id = ${sites.id} AND a.run_at > now() - interval '24 hours'
         )`
       )
-      .limit(5);
+      .limit(AUDIT_BATCH_LIMIT);
+
+    const auditResults = [];
+    for (const site of dueSites) {
+      try {
+        const result = await runAuditForSite(site.id);
+        auditResults.push({ siteId: site.id, error: result.error ?? null });
+      } catch (err) {
+        auditResults.push({
+          siteId: site.id,
+          error: err instanceof Error ? err.message : "Error corriendo audit",
+        });
+      }
+    }
+
+    const auditsSucceeded =
+      auditResults.filter((r) => !r.error).length;
+    const auditsFailed = auditResults.length - auditsSucceeded;
 
     return NextResponse.json({
       ssl: sslResult,
       previews: previewResult,
       auditsPending: dueSites.length,
+      audits: {
+        attempted: auditResults.length,
+        succeeded: auditsSucceeded,
+        failed: auditsFailed,
+        details: auditResults,
+      },
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Error ejecutando audit";

@@ -6,13 +6,14 @@ import { cn } from "@/lib/utils";
 
 interface DashboardShellProps {
   user: User | null;
-  active?: "dashboard";
+  active?: "dashboard" | "alerts";
   children: React.ReactNode;
   title?: string;
 }
 
 const NAV_ITEMS = [
   { key: "dashboard", label: "Dashboard", icon: "dashboard", href: "/dashboard" },
+  { key: "alerts", label: "Alertas", icon: "notifications", href: "/dashboard/alerts" },
 ] as const;
 
 export function DashboardShell({

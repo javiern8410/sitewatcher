@@ -69,7 +69,7 @@ El monitoreo se dispara de forma externa mediante **cron-job.org** (gratuito), q
    - **Header**: `Authorization: Bearer <CRON_SECRET>` (el valor de tu `.env`)
    - **Frecuencia**: cada 5 minutos (`schedule.minutes = [0,5,10,...,55]`)
    - Job de producción ya creado: **jobId `8378210`**
-3. Job opcional de **insights** (SSL + readiness de audit) en `/api/cron/audit`, cada 6h (`hours=[3,9,15,21]`, jobId `8378526`).
+3. Job opcional de **insights** (SSL + vista previa + auditorías Lighthouse en lote) en `/api/cron/audit`, cada 6h (`hours=[3,9,15,21]`, jobId `8378526`).
 4. El endpoint `/api/cron/check` rechaza peticiones sin el header `Authorization: Bearer <CRON_SECRET>` correcto.
 
 > Nota: `vercel.json` ya no declara crons de Vercel (el plan Hobby solo permite crons diarios). El monitoreo se realiza exclusivamente vía cron-job.org.
@@ -115,9 +115,9 @@ npx drizzle-kit studio     # UI para ver la DB
 
 Además del uptime, cada sitio incluye un panel **Insights** con:
 
-- **Lighthouse / Core Web Vitals** (vía [PageSpeed Insights API](https://developers.google.com/speed/docs/insights/v5/get-started)): LCP, CLS, INP, TBT + scores de Performance, Accesibilidad, Prácticas y SEO. Botón **Run Audit** a demanda.
+- **Lighthouse / Core Web Vitals** (vía [PageSpeed Insights API](https://developers.google.com/speed/docs/insights/v5/get-started)): LCP, CLS, INP, TBT + scores de Performance, Accesibilidad, Prácticas y SEO. Botón **Run Audit** a demanda y auditoría automática en lote desde el cron (hasta 3 sitios sin audit en 24h por ejecución, cada 6h).
 - **SSL Certificate**: verificación nativa TLS del dominio (emisor, validez, días para expirar, barra de riesgo). Botón **Check SSL**.
 - **Vista previa (OpenGraph)**: miniatura del sitio vía su imagen `og:image`, junto con título, descripción y favicon extraídos del HTML. Botón **Actualizar** a demanda (planes Pro/Premium).
-- Ambas métricas se guardan por sitio y se actualizan con el cron `/api/cron/audit`.
+- Estas métricas se guardan por sitio y se actualizan automáticamente con el cron `/api/cron/audit` (SSL y vistas previas para todos los sitios; auditorías Lighthouse en lote limitado).
 
 > Configura `PAGESPEED_API_KEY` (opcional) en el deploy para subir la cuota de auditorías. Sin key se usa la cuota gratuita de la API.
