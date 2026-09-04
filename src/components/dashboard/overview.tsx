@@ -216,7 +216,12 @@ export async function DashboardOverview({
           <div className="glass-panel flex flex-col rounded-xl p-6">
             <div className="mb-4 flex items-center justify-between">
               <h3 className="text-2xl font-semibold text-on-surface">Recent Alerts</h3>
-              <button className="text-sm text-primary hover:underline">Ver todas</button>
+              <Link
+                href="/dashboard/alerts"
+                className="text-sm text-primary hover:underline"
+              >
+                Ver todas
+              </Link>
             </div>
             <div className="flex max-h-[250px] flex-1 flex-col gap-3 overflow-y-auto pr-2">
               {alerts.length === 0 ? (
