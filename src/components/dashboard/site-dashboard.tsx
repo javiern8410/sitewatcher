@@ -238,27 +238,63 @@ export default function SiteDashboard({
 }
 
 function UptimeBars({ checks }: { checks: Check[] }) {
-  // Build up to 30 bars representing availability per group
-  const groups = Array.from({ length: 30 }).map((_, gi) => {
-    const slice = checks.slice(gi * 8, gi * 8 + 8);
-    if (slice.length === 0) return 100;
-    const ok = slice.filter((c) => c.status === "ok").length;
-    return (ok / slice.length) * 100;
+  const dayMs = 24 * 60 * 60 * 1000;
+
+  if (checks.length === 0) {
+    return (
+      <div className="flex h-32 w-full items-center justify-center text-sm text-on-surface-variant">
+        Sin datos de disponibilidad
+      </div>
+    );
+  }
+
+  const newest = new Date(checks[0].checkedAt).getTime();
+  const oldest = new Date(checks[checks.length - 1].checkedAt).getTime();
+  const spanDays = Math.max(1, Math.ceil((newest - oldest) / dayMs));
+  const numDays = Math.min(30, spanDays);
+
+  const buckets = Array.from({ length: numDays }, () => ({ ok: 0, total: 0, start: 0 }));
+
+  for (const check of checks) {
+    const age = newest - new Date(check.checkedAt).getTime();
+    const dayIdx = Math.min(numDays - 1, Math.max(0, Math.floor(age / dayMs)));
+    buckets[dayIdx].total++;
+    if (check.status === "ok") buckets[dayIdx].ok++;
+  }
+
+  buckets.forEach((b, i) => {
+    b.start = newest - i * dayMs;
+  });
+
+  const groups = buckets.map((b) => {
+    if (b.total === 0) return null;
+    return Math.round((b.ok / b.total) * 100);
   });
 
   return (
     <div className="flex h-32 w-full items-end gap-1">
-      {groups.map((pct, i) => (
-        <div
-          key={i}
-          title={`Día ${i + 1}: ${Math.round(pct)}%`}
-          className={
-            "flex-1 cursor-pointer rounded-t-sm transition-opacity hover:opacity-80 " +
-            (pct < 100 ? "chart-bar-down" : "chart-bar-up")
-          }
-          style={{ height: `${Math.max(pct, 8)}%` }}
-        />
-      ))}
+      {groups.map((pct, i) => {
+        const value = pct ?? 100;
+        const dayStart = new Date(buckets[i].start);
+        return (
+          <div
+            key={i}
+            title={`${dayStart.toLocaleDateString("es-ES", {
+              day: "2-digit",
+              month: "short",
+            })}: ${pct === null ? "sin datos" : `${Math.round(value)}%`}`}
+            className={
+              "flex-1 cursor-pointer rounded-t-sm transition-opacity hover:opacity-80 " +
+              (pct === null
+                ? "chart-bar-empty"
+                : value < 100
+                  ? "chart-bar-down"
+                  : "chart-bar-up")
+            }
+            style={{ height: `${Math.max(value, 8)}%` }}
+          />
+        );
+      })}
     </div>
   );
 }

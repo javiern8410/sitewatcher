@@ -4,6 +4,7 @@ import { sites, checks } from "@/infrastructure/db/schema";
 import {
   eq,
   desc,
+  asc,
   and,
   gte,
   inArray,
@@ -200,12 +201,25 @@ export async function getDashboardData(uuid: string): Promise<DashboardData | nu
 
   const db = getDb();
   const now = new Date();
-  const twentyFourHoursAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+  const dayMs = 24 * 60 * 60 * 1000;
+  const thirtyDaysAgo = new Date(now.getTime() - 30 * dayMs);
+
+  const [oldestCheck] = await db
+    .select({ checkedAt: checks.checkedAt })
+    .from(checks)
+    .where(eq(checks.siteId, uuid))
+    .orderBy(asc(checks.checkedAt))
+    .limit(1);
+
+  let windowStart = thirtyDaysAgo;
+  if (oldestCheck?.checkedAt && oldestCheck.checkedAt > thirtyDaysAgo) {
+    windowStart = oldestCheck.checkedAt;
+  }
 
   const siteChecks = (await db
     .select()
     .from(checks)
-    .where(and(eq(checks.siteId, uuid), gte(checks.checkedAt, twentyFourHoursAgo)))
+    .where(and(eq(checks.siteId, uuid), gte(checks.checkedAt, windowStart)))
     .orderBy(desc(checks.checkedAt))) as Check[];
 
   const okChecks = siteChecks.filter((c) => c.status === "ok").length;
