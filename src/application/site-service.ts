@@ -13,7 +13,7 @@ import {
   count as drizzleCount,
   sql,
 } from "drizzle-orm";
-import type { SiteWithStats, DashboardData, Check } from "@/domain/types";
+import type { SiteWithStats, DashboardData, Check, CheckStatus } from "@/domain/types";
 import { getLimitsForPlan, type PlanTier } from "@/domain/plans";
 import { getUserByClerkId, getOrCreateUser } from "./user-service";
 
@@ -276,6 +276,43 @@ export async function getChecksByWindow(siteId: string, hours: number) {
       totalChecks,
     },
   };
+}
+
+export interface PublicCheckFeed {
+  id: string;
+  url: string;
+  status: CheckStatus;
+  statusCode: number | null;
+  responseMs: number | null;
+  checkedAt: Date;
+}
+
+export async function getRecentPublicChecks(limit = 6): Promise<PublicCheckFeed[]> {
+  const db = getDb();
+  const publicSites = await db
+    .select({ id: sites.id, url: sites.url })
+    .from(sites)
+    .where(eq(sites.isPublic, true))
+    .limit(30);
+  if (publicSites.length === 0) return [];
+
+  const siteIds = publicSites.map((s) => s.id);
+  const rows = (await db
+    .select()
+    .from(checks)
+    .where(inArray(checks.siteId, siteIds))
+    .orderBy(desc(checks.checkedAt))
+    .limit(limit)) as Check[];
+
+  const urlById = new Map(publicSites.map((s) => [s.id, s.url]));
+  return rows.map((c) => ({
+    id: c.id,
+    url: urlById.get(c.siteId) ?? "",
+    status: c.status,
+    statusCode: c.statusCode,
+    responseMs: c.responseMs,
+    checkedAt: c.checkedAt,
+  }));
 }
 
 export async function getRecentChecksByUser(
