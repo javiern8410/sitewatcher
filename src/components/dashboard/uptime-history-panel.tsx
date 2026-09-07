@@ -86,58 +86,62 @@ function computeUptimeBuckets(checks: Check[]): {
   return { buckets, useHours };
 }
 
+interface CachedRange {
+  checks: Check[];
+  uptime: number;
+}
+
 export function UptimeHistoryPanel({
   siteId,
   initialChecks,
 }: UptimeHistoryPanelProps) {
   const [range, setRange] = useState<RangeKey>("24h");
-  const [checks, setChecks] = useState<Check[]>(() =>
-    filterChecks(initialChecks, 24 * HOUR_MS)
-  );
-  const [uptime, setUptime] = useState<number>(() =>
-    computeUptime(filterChecks(initialChecks, 24 * HOUR_MS))
-  );
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [fetchedByRange, setFetchedByRange] = useState<Record<string, CachedRange>>({});
+  const [erroredByRange, setErroredByRange] = useState<Record<string, string>>({});
+
+  const selected = RANGES.find((r) => r.key === range) ?? RANGES[0];
+  const windowMs = selected.hours * HOUR_MS;
+  const covered = initialCovers(initialChecks, windowMs);
+  const cached = fetchedByRange[range];
+  const error = erroredByRange[range] ?? null;
+  const loading = !covered && !cached && !error;
+
+  const checks = cached?.checks ?? filterChecks(initialChecks, windowMs);
+  const uptime = cached?.uptime ?? computeUptime(filterChecks(initialChecks, windowMs));
 
   useEffect(() => {
-    const selected = RANGES.find((r) => r.key === range);
-    if (!selected) return;
-    const windowMs = selected.hours * HOUR_MS;
+    if (covered || cached || erroredByRange[range]) return;
 
-    if (initialCovers(initialChecks, windowMs)) {
-      const filtered = filterChecks(initialChecks, windowMs);
-      setChecks(filtered);
-      setUptime(computeUptime(filtered));
-      setError(null);
-      return;
-    }
+    const sel = RANGES.find((r) => r.key === range);
+    if (!sel) return;
 
     let cancelled = false;
-    setLoading(true);
-    fetch(`/api/checks/${siteId}?hours=${selected.hours}`)
+    fetch(`/api/checks/${siteId}?hours=${sel.hours}`)
       .then((res) => res.json())
       .then((json) => {
         if (cancelled) return;
         const fetched = (json.checks ?? []) as Check[];
-        setChecks(fetched);
-        setUptime(
-          typeof json.stats?.uptime === "number" ? json.stats.uptime : 100
-        );
-        setError(null);
+        setFetchedByRange((prev) => ({
+          ...prev,
+          [range]: {
+            checks: fetched,
+            uptime:
+              typeof json.stats?.uptime === "number" ? json.stats.uptime : 100,
+          },
+        }));
       })
       .catch(() => {
         if (cancelled) return;
-        setError("No se pudo cargar el historial.");
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
+        setErroredByRange((prev) => ({
+          ...prev,
+          [range]: "No se pudo cargar el historial.",
+        }));
       });
 
     return () => {
       cancelled = true;
     };
-  }, [range, siteId, initialChecks]);
+  }, [range, siteId, initialChecks, covered, cached, erroredByRange]);
 
   return (
     <div className="glass-panel rounded-xl p-6">

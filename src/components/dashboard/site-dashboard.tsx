@@ -4,6 +4,7 @@ import { MaterialIcon } from "./material-icon";
 import SiteInsights from "./site-insights";
 import SitePreview from "./site-preview";
 import { UptimeHistoryPanel } from "./uptime-history-panel";
+import { SiteActions } from "./site-actions";
 import type { DashboardData, Audit, SslInfo } from "@/domain/types";
 import { formatMs, timeAgo } from "@/domain/utils";
 
@@ -69,20 +70,7 @@ export default function SiteDashboard({
               Última comprobación: {lastCheckedText}
             </p>
           </div>
-          <div className="flex gap-3">
-            <button className="flex items-center gap-2 rounded-lg border border-outline-variant/40 px-4 py-2 text-sm font-medium text-on-surface transition-colors hover:bg-surface-container">
-              <MaterialIcon name="settings" className="text-sm" />
-              Settings
-            </button>
-            <button className="flex items-center gap-2 rounded-lg border border-outline-variant/40 px-4 py-2 text-sm font-medium text-on-surface transition-colors hover:bg-surface-container">
-              <MaterialIcon name="download" className="text-sm" />
-              Export Report
-            </button>
-            <button className="flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-on-primary shadow-sm transition-colors hover:bg-primary-fixed-dim">
-              <MaterialIcon name="refresh" className="text-sm" />
-              Re-check Now
-            </button>
-          </div>
+          <SiteActions siteId={site.id} />
         </div>
 
         <SitePreview

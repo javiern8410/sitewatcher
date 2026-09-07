@@ -1,5 +1,6 @@
 import { getDb } from "@/infrastructure/db";
 import { sites, checks } from "@/infrastructure/db/schema";
+import { logExternalError, logExternalWarning } from "@/infrastructure/logging";
 import { and, eq, sql } from "drizzle-orm";
 
 interface ProbeResult {
@@ -38,6 +39,14 @@ async function probeSite(url: string): Promise<ProbeResult> {
     if (res.status >= 500) status = "critical";
     else if (res.status >= 400 || responseMs > 5000) status = "warning";
 
+    if (res.status >= 400 || responseMs > 5000) {
+      logExternalWarning("probe", {
+        url,
+        status: res.status,
+        response_ms: responseMs,
+      });
+    }
+
     return {
       status,
       statusCode: res.status,
@@ -46,6 +55,7 @@ async function probeSite(url: string): Promise<ProbeResult> {
     };
   } catch (err) {
     const responseMs = Date.now() - start;
+    logExternalError("probe", { url }, err);
     return {
       status: "critical",
       statusCode: null,
@@ -100,7 +110,8 @@ export async function runChecks() {
 }
 
 export async function checkSiteById(
-  siteId: string
+  siteId: string,
+  force = false
 ): Promise<{ ran: boolean; reason?: "not_found" | "not_due" }> {
   const db = getDb();
   const now = new Date();
@@ -113,6 +124,7 @@ export async function checkSiteById(
   }
 
   const notDue =
+    !force &&
     site.lastCheckedAt !== null &&
     now.getTime() - site.lastCheckedAt.getTime() < site.intervalMinutes * 60 * 1000;
 
