@@ -1,5 +1,6 @@
 import { getDb } from "@/infrastructure/db";
 import { sites, audits } from "@/infrastructure/db/schema";
+import { logExternalError } from "@/infrastructure/logging";
 import { eq, desc } from "drizzle-orm";
 
 export interface AuditResult {
@@ -89,11 +90,19 @@ export async function runAudit(
   try {
     const res = await fetch(queryUrl.toString(), { cache: "no-store" });
     if (!res.ok) {
-      error = friendlyAuditError(res.status, await res.text());
+      const raw = await res.text();
+      logExternalError("pagespeed", {
+        siteId,
+        url,
+        status: res.status,
+        response: raw.slice(0, 2000),
+      });
+      error = friendlyAuditError(res.status, raw);
     } else {
       payload = (await res.json()) as PsLighthouseResult;
     }
   } catch (err) {
+    logExternalError("pagespeed", { siteId, url }, err);
     error = err instanceof Error ? "Problema de conexión con el servicio de auditoría." : "No se pudo completar la auditoría. Intenta nuevamente.";
   }
 

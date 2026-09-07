@@ -1,5 +1,6 @@
 import { getDb } from "@/infrastructure/db";
 import { sites } from "@/infrastructure/db/schema";
+import { logExternalError, logExternalWarning } from "@/infrastructure/logging";
 import { eq, sql } from "drizzle-orm";
 
 const MAX_HTML_BYTES = 1024 * 512;
@@ -58,6 +59,14 @@ export async function fetchOgMeta(
       },
     });
 
+    if (res.status >= 400) {
+      logExternalWarning("preview", {
+        url: target,
+        status: res.status,
+        final_url: res.url || target,
+      });
+    }
+
     const html = await res.text();
     const head = html.length > MAX_HTML_BYTES ? html.slice(0, MAX_HTML_BYTES) : html;
     const baseUrl = res.url || target;
@@ -106,6 +115,9 @@ export async function fetchOgMeta(
       ogImage: ogImage ?? null,
       favicon: favicon ?? null,
     };
+  } catch (err) {
+    logExternalError("preview", { url: target }, err);
+    throw err;
   } finally {
     clearTimeout(timer);
   }

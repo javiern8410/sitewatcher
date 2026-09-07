@@ -1,6 +1,7 @@
 import { connect, type ConnectionOptions } from "node:tls";
 import { getDb } from "@/infrastructure/db";
 import { sites, sslCerts } from "@/infrastructure/db/schema";
+import { logExternalError, logExternalWarning } from "@/infrastructure/logging";
 import { eq, desc, sql } from "drizzle-orm";
 
 export interface SslInfo {
@@ -46,7 +47,10 @@ async function probeTls(url: string, timeoutMs = 10000): Promise<SslInfo> {
     };
 
     const timer = setTimeout(
-      () => finish({ valid: false, issuer: null, validFrom: null, validTo: null, daysLeft: null, error: "Timeout al conectar TLS" }),
+      () => {
+        logExternalWarning("tls", { host, error: "timeout" });
+        finish({ valid: false, issuer: null, validFrom: null, validTo: null, daysLeft: null, error: "Timeout al conectar TLS" });
+      },
       timeoutMs
     );
 
@@ -54,6 +58,7 @@ async function probeTls(url: string, timeoutMs = 10000): Promise<SslInfo> {
       try {
         const cert = socket.getPeerCertificate();
         if (!cert || !cert.subject) {
+          logExternalWarning("tls", { host, error: "certificated_not_available" });
           finish({ valid: false, issuer: null, validFrom: null, validTo: null, daysLeft: null, error: "Certificado no disponible" });
           return;
         }
@@ -71,14 +76,17 @@ async function probeTls(url: string, timeoutMs = 10000): Promise<SslInfo> {
           error: null,
         });
       } catch (err) {
+        logExternalError("tls", { host }, err);
         finish({ valid: false, issuer: null, validFrom: null, validTo: null, daysLeft: null, error: err instanceof Error ? err.message : "Error TLS" });
       }
     });
 
     socket.on("error", (err) => {
+      logExternalError("tls", { host }, err);
       finish({ valid: false, issuer: null, validFrom: null, validTo: null, daysLeft: null, error: err.message });
     });
     socket.on("timeout", () => {
+      logExternalWarning("tls", { host, error: "timeout_socket" });
       finish({ valid: false, issuer: null, validFrom: null, validTo: null, daysLeft: null, error: "Timeout TLS" });
     });
   });
