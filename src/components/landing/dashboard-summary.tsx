@@ -30,8 +30,8 @@ export function LandingDashboardSummary({
 
   return (
     <section className="mx-auto w-full max-w-[1200px] px-6 lg:px-8">
-      <div className="glass-panel rounded-xl p-6 lg:p-8">
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-surface-variant pb-4">
+      <div className="rounded-2xl border border-white/40 bg-surface-container-lowest p-6 shadow-[0_20px_50px_rgba(0,0,0,0.06)] lg:p-8">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-surface-container pb-4">
           <div className="flex items-center gap-2">
             <MaterialIcon name="monitor_heart" className="text-primary" />
             <h2 className="text-2xl font-semibold text-on-surface">
