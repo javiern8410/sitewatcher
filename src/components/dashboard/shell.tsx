@@ -34,14 +34,14 @@ export function DashboardShell({
       <nav className="fixed left-0 top-0 z-50 hidden h-screen w-64 flex-col bg-surface-container-low/80 px-4 py-6 shadow-sm backdrop-blur-xl md:flex">
         {/* Brand */}
         <div className="mb-12 px-2">
-          <div className="mb-2 flex items-center gap-3">
+          <Link href="/" className="mb-2 flex items-center gap-3">
             <div className="flex h-8 w-8 items-center justify-center rounded bg-primary text-on-primary">
               <MaterialIcon name="monitor_heart" filled />
             </div>
             <h1 className="text-[24px] leading-none font-bold text-primary">
               SiteHealth
             </h1>
-          </div>
+          </Link>
           <p className="text-sm font-medium text-on-surface-variant opacity-80">
             Pro Monitor
           </p>
@@ -152,14 +152,14 @@ export function DashboardShell({
 
         {/* Mobile top bar */}
         <header className="flex h-16 items-center justify-between border-b border-black/5 bg-surface/60 px-6 backdrop-blur-2xl md:hidden">
-          <div className="flex items-center gap-3">
+          <Link href="/" className="flex items-center gap-3">
             <div className="flex h-8 w-8 items-center justify-center rounded bg-primary text-on-primary">
               <MaterialIcon name="monitor_heart" filled />
             </div>
             <h2 className="text-2xl font-semibold font-extrabold text-on-surface">
               SiteHealth
             </h2>
-          </div>
+          </Link>
           <Show when="signed-in">
             <UserButton />
           </Show>

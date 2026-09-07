@@ -180,193 +180,190 @@ export default async function LandingPage() {
         {signedIn ? (
           <LandingDashboardSummary sites={sites} checks={checks} />
         ) : (
-          <>
-            {/* Metrics bar */}
-            <section className="bg-surface-container-low px-6 py-12 lg:px-8">
-              <div className="mx-auto grid max-w-[1440px] grid-cols-1 gap-8 text-center md:grid-cols-3">
-                <MetricCard
-                  value={`${communityUptime.toFixed(2)}%`}
-                  label="Disponibilidad de la comunidad"
-                />
-                <MetricCard
-                  value={nf.format(publicSites.length)}
-                  label="Sitios públicos monitoreados"
-                />
-                <MetricCard
-                  value={nf.format(communityChecks)}
-                  label="Chequeos en las últimas 24 h"
-                />
-              </div>
-            </section>
-
-            {/* Features */}
-            <section id="features" className="mx-auto w-full max-w-[1440px] scroll-mt-24 px-6 py-24 lg:px-8">
-              <div className="mx-auto mb-16 max-w-2xl text-center">
-                <h2 className="mb-4 text-3xl font-semibold tracking-[-0.01em] text-on-surface">
-                  Ingeniería para máxima fiabilidad
-                </h2>
-                <p className="text-lg text-on-surface-variant">
-                  Todo lo que necesitas para mantener tu infraestructura sana, segura y
-                  rápida.
-                </p>
-              </div>
-              <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-4">
-                {features.map((f) => (
-                  <FeatureCard key={f.title} {...f} />
-                ))}
-              </div>
-            </section>
-
-            {/* Live telemetry */}
-            <section className="bg-surface-container-low px-6 py-20 lg:px-8">
-              <div className="mx-auto grid max-w-[1440px] grid-cols-1 items-center gap-12 lg:grid-cols-12">
-                <div className="lg:col-span-5">
-                  <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-primary-container/40 px-3 py-1.5 text-xs font-semibold text-on-primary-container">
-                    <MaterialIcon name="bolt" className="text-[16px]" />
-                    Telemetría en vivo
-                  </div>
-                  <h2 className="mb-6 text-3xl font-semibold tracking-[-0.01em] text-on-surface">
-                    Chequeos en tiempo real y análisis de tendencias
-                  </h2>
-                  <p className="mb-6 text-lg leading-8 text-on-surface-variant">
-                    Mira cómo fluye la telemetría de los sitios públicos de la comunidad.
-                    Nuestro motor comprueba los endpoints cada pocos minutos y deja
-                    gráficos de respuesta listos al instante.
-                  </p>
-                  <ul className="mb-8 space-y-4 text-base text-on-surface">
-                    {[
-                      "Cero configuración de código requerida",
-                      "Supervisión avanzada del handshake SSL",
-                      "Validación de códigos de estado HTTP",
-                    ].map((item) => (
-                      <li key={item} className="flex items-center gap-3">
-                        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary-container text-xs font-bold text-primary">
-                          <MaterialIcon name="done" className="text-[14px]" />
-                        </span>
-                        {item}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                <div className="lg:col-span-7">
-                  <LiveFeed checks={recentChecks} />
-                </div>
-              </div>
-            </section>
-
-            {/* Community monitors */}
-            <section id="comunidad" className="mx-auto w-full max-w-[1440px] scroll-mt-24 px-6 py-24 lg:px-8">
-              <h2 className="text-3xl font-semibold tracking-[-0.01em] text-on-surface">
-                Sitios monitoreados en la comunidad
-              </h2>
-              <p className="mt-2 text-on-surface-variant">
-                Status pages públicas de la comunidad. Explora proyectos y el estado de sus
-                servicios, o comparte la tuya.
-              </p>
-              <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {publicSites.map((site, idx) => (
-                  <a
-                    key={site.id}
-                    href={`/public/${site.id}`}
-                    className="flex cursor-pointer flex-col gap-4 rounded-xl border border-white/60 bg-surface-container-lowest p-4 shadow-sm transition-all hover:shadow-md"
-                  >
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-surface-container shadow-sm">
-                          <MaterialIcon
-                            name="language"
-                            className={idx % 2 === 0 ? "text-primary" : "text-secondary"}
-                          />
-                        </div>
-                        <div className="min-w-0">
-                          <h4 className="truncate text-sm font-semibold text-on-surface">
-                            {site.name ?? site.url}
-                          </h4>
-                          <span className="truncate text-xs text-outline">{site.url}</span>
-                        </div>
-                      </div>
-                      <span className="rounded bg-primary-container/40 px-2 py-1 text-xs font-semibold text-on-primary-container">
-                        {formatUptime(site.uptime)}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between text-xs text-outline">
-                      <span>RMS: {formatMs(site.avgResponseMs)}</span>
-                      <span>{site.totalChecks} chequeos</span>
-                    </div>
-                  </a>
-                ))}
-                {publicSites.length === 0 && (
-                  <p className="col-span-full text-center text-on-surface-variant">
-                    Aún no hay sitios monitoreados. ¡Sé el primero!
-                  </p>
-                )}
-              </div>
-            </section>
-
-            {/* Plans */}
-            <section id="planes" className="mx-auto w-full max-w-[1440px] scroll-mt-24 px-6 py-24 lg:px-8">
-              <h2 className="text-center text-3xl font-semibold tracking-[-0.01em] text-on-surface">
-                Planes
-              </h2>
-              <p className="mt-2 text-center text-on-surface-variant">
-                Empieza gratis, escala cuando lo necesites.
-              </p>
-              <div className="mx-auto mt-8 grid max-w-5xl gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                {plans.map((plan) => (
-                  <div
-                    key={plan.name}
-                    className={`rounded-2xl p-6 shadow-sm transition-shadow hover:shadow-md ${
-                      plan.highlighted
-                        ? "border border-primary bg-primary/[0.03] shadow-lg"
-                        : "border border-white/60 bg-surface-container-lowest"
-                    }`}
-                  >
-                    <h3 className="font-semibold text-on-surface">{plan.name}</h3>
-                    <p className="mt-2 text-3xl font-bold text-on-surface">
-                      €{plan.price}
-                      <span className="text-base font-normal text-on-surface-variant">
-                        /mes
-                      </span>
-                    </p>
-                    <ul className="mt-4 space-y-2 text-sm text-on-surface-variant">
-                      {plan.features.map((feature) => (
-                        <li key={feature} className="flex items-center gap-2">
-                          <MaterialIcon
-                            name="check_circle"
-                            className="text-[16px] text-primary"
-                          />
-                          {feature}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ))}
-              </div>
-            </section>
-
-            {/* Conversion CTA */}
-            <section
-              id="empieza"
-              className="relative mx-auto w-full max-w-[1440px] scroll-mt-24 overflow-hidden px-6 pb-24 text-center lg:px-8"
-            >
-              <div className="pointer-events-none absolute inset-0 rounded-3xl bg-gradient-to-br from-primary-container/10 via-transparent to-primary-container/20"></div>
-              <div className="relative z-10 mx-auto max-w-3xl rounded-3xl border border-white bg-surface-container-lowest p-12 shadow-[0_20px_60px_rgba(0,0,0,0.05)]">
-                <h2 className="mb-4 text-3xl font-semibold tracking-[-0.01em] text-on-surface">
-                  ¿Listo para garantizar el 100% de uptime?
-                </h2>
-                <p className="mb-8 text-lg text-on-surface-variant">
-                  Agrega la URL de tu sitio y obtén un dashboard con el estado de tu
-                  disponibilidad al instante.
-                </p>
-                <StartForm />
-                <p className="mt-4 text-xs text-on-surface-variant">
-                  Sin tarjeta de crédito • Configuración en 2 minutos
-                </p>
-              </div>
-            </section>
-          </>
+          <section className="bg-surface-container-low px-6 py-12 lg:px-8">
+            <div className="mx-auto grid max-w-[1440px] grid-cols-1 gap-8 text-center md:grid-cols-3">
+              <MetricCard
+                value={`${communityUptime.toFixed(2)}%`}
+                label="Disponibilidad de la comunidad"
+              />
+              <MetricCard
+                value={nf.format(publicSites.length)}
+                label="Sitios públicos monitoreados"
+              />
+              <MetricCard
+                value={nf.format(communityChecks)}
+                label="Chequeos en las últimas 24 h"
+              />
+            </div>
+          </section>
         )}
+
+        {/* Features */}
+        <section id="features" className="mx-auto w-full max-w-[1440px] scroll-mt-24 px-6 py-24 lg:px-8">
+          <div className="mx-auto mb-16 max-w-2xl text-center">
+            <h2 className="mb-4 text-3xl font-semibold tracking-[-0.01em] text-on-surface">
+              Ingeniería para máxima fiabilidad
+            </h2>
+            <p className="text-lg text-on-surface-variant">
+              Todo lo que necesitas para mantener tu infraestructura sana, segura y
+              rápida.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-4">
+            {features.map((f) => (
+              <FeatureCard key={f.title} {...f} />
+            ))}
+          </div>
+        </section>
+
+        {/* Live telemetry */}
+        <section className="bg-surface-container-low px-6 py-20 lg:px-8">
+          <div className="mx-auto grid max-w-[1440px] grid-cols-1 items-center gap-12 lg:grid-cols-12">
+            <div className="lg:col-span-5">
+              <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-primary-container/40 px-3 py-1.5 text-xs font-semibold text-on-primary-container">
+                <MaterialIcon name="bolt" className="text-[16px]" />
+                Telemetría en vivo
+              </div>
+              <h2 className="mb-6 text-3xl font-semibold tracking-[-0.01em] text-on-surface">
+                Chequeos en tiempo real y análisis de tendencias
+              </h2>
+              <p className="mb-6 text-lg leading-8 text-on-surface-variant">
+                Mira cómo fluye la telemetría de los sitios públicos de la comunidad.
+                Nuestro motor comprueba los endpoints cada pocos minutos y deja
+                gráficos de respuesta listos al instante.
+              </p>
+              <ul className="mb-8 space-y-4 text-base text-on-surface">
+                {[
+                  "Cero configuración de código requerida",
+                  "Supervisión avanzada del handshake SSL",
+                  "Validación de códigos de estado HTTP",
+                ].map((item) => (
+                  <li key={item} className="flex items-center gap-3">
+                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary-container text-xs font-bold text-primary">
+                      <MaterialIcon name="done" className="text-[14px]" />
+                    </span>
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="lg:col-span-7">
+              <LiveFeed checks={recentChecks} />
+            </div>
+          </div>
+        </section>
+
+        {/* Community monitors */}
+        <section id="comunidad" className="mx-auto w-full max-w-[1440px] scroll-mt-24 px-6 py-24 lg:px-8">
+          <h2 className="text-3xl font-semibold tracking-[-0.01em] text-on-surface">
+            Sitios monitoreados en la comunidad
+          </h2>
+          <p className="mt-2 text-on-surface-variant">
+            Status pages públicas de la comunidad. Explora proyectos y el estado de sus
+            servicios, o comparte la tuya.
+          </p>
+          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {publicSites.map((site, idx) => (
+              <a
+                key={site.id}
+                href={`/public/${site.id}`}
+                className="flex cursor-pointer flex-col gap-4 rounded-xl border border-white/60 bg-surface-container-lowest p-4 shadow-sm transition-all hover:shadow-md"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-surface-container shadow-sm">
+                      <MaterialIcon
+                        name="language"
+                        className={idx % 2 === 0 ? "text-primary" : "text-secondary"}
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <h4 className="truncate text-sm font-semibold text-on-surface">
+                        {site.name ?? site.url}
+                      </h4>
+                      <span className="truncate text-xs text-outline">{site.url}</span>
+                    </div>
+                  </div>
+                  <span className="rounded bg-primary-container/40 px-2 py-1 text-xs font-semibold text-on-primary-container">
+                    {formatUptime(site.uptime)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-xs text-outline">
+                  <span>RMS: {formatMs(site.avgResponseMs)}</span>
+                  <span>{site.totalChecks} chequeos</span>
+                </div>
+              </a>
+            ))}
+            {publicSites.length === 0 && (
+              <p className="col-span-full text-center text-on-surface-variant">
+                Aún no hay sitios monitoreados. ¡Sé el primero!
+              </p>
+            )}
+          </div>
+        </section>
+
+        {/* Plans */}
+        <section id="planes" className="mx-auto w-full max-w-[1440px] scroll-mt-24 px-6 py-24 lg:px-8">
+          <h2 className="text-center text-3xl font-semibold tracking-[-0.01em] text-on-surface">
+            Planes
+          </h2>
+          <p className="mt-2 text-center text-on-surface-variant">
+            Empieza gratis, escala cuando lo necesites.
+          </p>
+          <div className="mx-auto mt-8 grid max-w-5xl gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {plans.map((plan) => (
+              <div
+                key={plan.name}
+                className={`rounded-2xl p-6 shadow-sm transition-shadow hover:shadow-md ${
+                  plan.highlighted
+                    ? "border border-primary bg-primary/[0.03] shadow-lg"
+                    : "border border-white/60 bg-surface-container-lowest"
+                }`}
+              >
+                <h3 className="font-semibold text-on-surface">{plan.name}</h3>
+                <p className="mt-2 text-3xl font-bold text-on-surface">
+                  €{plan.price}
+                  <span className="text-base font-normal text-on-surface-variant">
+                    /mes
+                  </span>
+                </p>
+                <ul className="mt-4 space-y-2 text-sm text-on-surface-variant">
+                  {plan.features.map((feature) => (
+                    <li key={feature} className="flex items-center gap-2">
+                      <MaterialIcon
+                        name="check_circle"
+                        className="text-[16px] text-primary"
+                      />
+                      {feature}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Conversion CTA */}
+        <section
+          id="empieza"
+          className="relative mx-auto w-full max-w-[1440px] scroll-mt-24 overflow-hidden px-6 pb-24 text-center lg:px-8"
+        >
+          <div className="pointer-events-none absolute inset-0 rounded-3xl bg-gradient-to-br from-primary-container/10 via-transparent to-primary-container/20"></div>
+          <div className="relative z-10 mx-auto max-w-3xl rounded-3xl border border-white bg-surface-container-lowest p-12 shadow-[0_20px_60px_rgba(0,0,0,0.05)]">
+            <h2 className="mb-4 text-3xl font-semibold tracking-[-0.01em] text-on-surface">
+              ¿Listo para garantizar el 100% de uptime?
+            </h2>
+            <p className="mb-8 text-lg text-on-surface-variant">
+              Agrega la URL de tu sitio y obtén un dashboard con el estado de tu
+              disponibilidad al instante.
+            </p>
+            <StartForm />
+            <p className="mt-4 text-xs text-on-surface-variant">
+              Sin tarjeta de crédito • Configuración en 2 minutos
+            </p>
+          </div>
+        </section>
       </main>
 
       <footer className="bg-surface-container-low py-12">
