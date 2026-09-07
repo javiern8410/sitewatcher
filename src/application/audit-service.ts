@@ -40,6 +40,26 @@ function roundScore(score: number | null | undefined): number | null {
   return Math.round(score);
 }
 
+function friendlyAuditError(status: number | null, raw: string): string {
+  const text = raw.toLowerCase();
+  if (status === 429 || text.includes("quota")) {
+    return "Se alcanzó el límite diario de auditorías. Intenta de nuevo mañana.";
+  }
+  if (status === 403) {
+    return "La auditoría no está disponible en este momento.";
+  }
+  if (status === 404) {
+    return "No se pudo encontrar la página a auditar.";
+  }
+  if (status === 400) {
+    return "No se pudo auditar la página: la URL no devuelve una respuesta válida.";
+  }
+  if (status !== null && status >= 500) {
+    return "El servicio de auditoría está teniendo problemas. Intenta de nuevo más tarde.";
+  }
+  return "No se pudo completar la auditoría. Intenta nuevamente.";
+}
+
 function toMs(numericValue: number | null | undefined, unit: string | undefined): number | null {
   if (typeof numericValue !== "number" || Number.isNaN(numericValue)) return null;
   if (unit === "millisecond") return Math.round(numericValue);
@@ -69,12 +89,12 @@ export async function runAudit(
   try {
     const res = await fetch(queryUrl.toString(), { cache: "no-store" });
     if (!res.ok) {
-      error = `PageSpeed API ${res.status}: ${(await res.text()).slice(0, 200)}`;
+      error = friendlyAuditError(res.status, await res.text());
     } else {
       payload = (await res.json()) as PsLighthouseResult;
     }
   } catch (err) {
-    error = err instanceof Error ? err.message : "Error corriendo audit";
+    error = err instanceof Error ? "Problema de conexión con el servicio de auditoría." : "No se pudo completar la auditoría. Intenta nuevamente.";
   }
 
   if (error || !payload) {
