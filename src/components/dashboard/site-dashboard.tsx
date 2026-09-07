@@ -3,8 +3,9 @@ import { DashboardShell } from "./shell";
 import { MaterialIcon } from "./material-icon";
 import SiteInsights from "./site-insights";
 import SitePreview from "./site-preview";
-import type { DashboardData, Check, Audit, SslInfo } from "@/domain/types";
-import { formatMs, formatUptime, timeAgo } from "@/domain/utils";
+import { UptimeHistoryPanel } from "./uptime-history-panel";
+import type { DashboardData, Audit, SslInfo } from "@/domain/types";
+import { formatMs, timeAgo } from "@/domain/utils";
 
 interface SiteDashboardProps {
   data: DashboardData;
@@ -98,33 +99,7 @@ export default function SiteDashboard({
         <SiteInsights siteId={site.id} initialAudit={audit ?? null} initialSsl={ssl ?? null} />
 
         {/* Uptime History */}
-        <div className="glass-panel rounded-xl p-6">
-          <div className="mb-6 flex items-center justify-between">
-            <h3 className="text-lg font-semibold text-on-surface">
-              Uptime History {uptimeRangeLabel(checks)}
-            </h3>
-            <span className="text-sm font-bold text-primary">
-              {formatUptime(stats.uptime)}
-            </span>
-          </div>
-          <UptimeBars checks={checks} />
-          <div className="mt-3 flex items-center justify-between text-[11px] text-on-surface-variant/70">
-            <span className="flex items-center gap-3">
-              <span className="flex items-center gap-1">
-                <span className="h-2 w-2 rounded-sm bg-[var(--color-primary-container)]" /> Online
-              </span>
-              <span className="flex items-center gap-1">
-                <span className="h-2 w-2 rounded-sm bg-[var(--color-error-container)]" /> Caído
-              </span>
-              <span className="flex items-center gap-1">
-                <span className="h-2 w-2 rounded-sm bg-surface-container-highest" /> Sin datos
-              </span>
-            </span>
-            <span className="hidden sm:inline">
-              basado en {checks.length} {checks.length === 1 ? "chequeo" : "chequeos"}
-            </span>
-          </div>
-        </div>
+        <UptimeHistoryPanel siteId={site.id} initialChecks={checks} />
 
         {/* Server Info */}
         <div className="glass-panel rounded-xl p-6">
@@ -249,105 +224,6 @@ export default function SiteDashboard({
   ) : (
     <div className="min-h-screen bg-background px-6 py-8 text-on-background">
       {content}
-    </div>
-  );
-}
-
-const HOUR_MS = 60 * 60 * 1000;
-const DAY_MS = 24 * HOUR_MS;
-
-interface UptimeBucket {
-  ok: number;
-  total: number;
-  time: number;
-}
-
-function computeUptimeBuckets(checks: Check[]): {
-  buckets: UptimeBucket[];
-  useHours: boolean;
-} {
-  const newest = new Date(checks[0].checkedAt).getTime();
-  const oldest = new Date(checks[checks.length - 1].checkedAt).getTime();
-  const spanMs = Math.max(DAY_MS, newest - oldest);
-
-  const useHours = spanMs < 2 * DAY_MS;
-  const bucketMs = useHours ? HOUR_MS : DAY_MS;
-  const maxBuckets = useHours ? 48 : 30;
-  const minBuckets = useHours ? 24 : 7;
-  const numBuckets = Math.min(maxBuckets, Math.max(minBuckets, Math.ceil(spanMs / bucketMs)));
-
-  const buckets: UptimeBucket[] = Array.from({ length: numBuckets }, (_, i) => ({
-    ok: 0,
-    total: 0,
-    time: newest - i * bucketMs,
-  }));
-
-  for (const check of checks) {
-    const checkTime = new Date(check.checkedAt).getTime();
-    const age = newest - checkTime;
-    const idx = Math.min(numBuckets - 1, Math.max(0, Math.floor(age / bucketMs)));
-    buckets[idx].total++;
-    if (check.status === "ok") buckets[idx].ok++;
-  }
-
-  buckets.reverse();
-  return { buckets, useHours };
-}
-
-function uptimeRangeLabel(checks: Check[]): string {
-  if (checks.length === 0) return "";
-  const { useHours, buckets } = computeUptimeBuckets(checks);
-  if (useHours) {
-    return `(últimas ${buckets.length} h)`;
-  }
-  const spanDays =
-    (buckets[buckets.length - 1].time - buckets[0].time) / DAY_MS;
-  const days = Math.min(30, Math.max(1, Math.ceil(spanDays + 1)));
-  return `(últimos ${days} ${days === 1 ? "día" : "días"})`;
-}
-
-function UptimeBars({ checks }: { checks: Check[] }) {
-  if (checks.length === 0) {
-    return (
-      <div className="flex h-32 w-full items-center justify-center text-sm text-on-surface-variant">
-        Sin datos de disponibilidad todavía
-      </div>
-    );
-  }
-
-  const { buckets, useHours } = computeUptimeBuckets(checks);
-
-  return (
-    <div className="flex h-32 w-full items-stretch gap-1">
-      {buckets.map((bucket, i) => {
-        const pct =
-          bucket.total > 0 ? Math.round((bucket.ok / bucket.total) * 100) : null;
-        const fillHeight = pct === null ? 0 : Math.max(pct, 4);
-        const time = new Date(bucket.time);
-        const label = useHours
-          ? time.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })
-          : time.toLocaleDateString("es-ES", { day: "2-digit", month: "short" });
-
-        return (
-          <div
-            key={i}
-            title={`${label}: ${pct === null ? "sin datos" : `${pct}% (${bucket.ok}/${bucket.total})`}`}
-            className="relative flex-1 cursor-pointer overflow-hidden rounded-sm bg-surface-container/50 transition-colors hover:bg-surface-container/80"
-          >
-            <div
-              className={
-                "absolute inset-x-0 bottom-0 rounded-sm " +
-                (pct === null
-                  ? "bg-surface-container-highest"
-                  : pct < 100
-                    ? "chart-bar-down"
-                    : "chart-bar-up")
-              }
-              style={{ height: `${fillHeight}%` }}
-            />
-          </div>
-        );
-      })}
     </div>
   );
 }

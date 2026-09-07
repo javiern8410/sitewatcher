@@ -256,6 +256,28 @@ export async function cleanupExpiredSites() {
     .where(and(sql`${sites.expiresAt} IS NOT NULL`, sql`${sites.expiresAt} < ${now}`));
 }
 
+export async function getChecksByWindow(siteId: string, hours: number) {
+  const db = getDb();
+  const since = new Date(Date.now() - hours * 60 * 60 * 1000);
+
+  const siteChecks = (await db
+    .select()
+    .from(checks)
+    .where(and(eq(checks.siteId, siteId), gte(checks.checkedAt, since)))
+    .orderBy(desc(checks.checkedAt))) as Check[];
+
+  const totalChecks = siteChecks.length;
+  const okChecks = siteChecks.filter((c) => c.status === "ok").length;
+
+  return {
+    checks: siteChecks,
+    stats: {
+      uptime: totalChecks > 0 ? (okChecks / totalChecks) * 100 : 100,
+      totalChecks,
+    },
+  };
+}
+
 export async function getRecentChecksByUser(
   clerkId: string,
   limit = 30
