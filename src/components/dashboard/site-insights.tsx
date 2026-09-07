@@ -25,11 +25,22 @@ function cwvNote(value: number | null, good: number, avg: number): string {
   return "Malo";
 }
 
+function friendlyAuditError(message: string): string {
+  const lower = message.toLowerCase();
+  if (message.startsWith("PageSpeed API") || lower.includes("quota") || lower.includes("project_number")) {
+    return "Se alcanzó el límite diario de auditorías. Intenta de nuevo mañana.";
+  }
+  return message;
+}
+
 export default function SiteInsights({ siteId, initialAudit, initialSsl }: SiteInsightsProps) {
   const router = useRouter();
   const [audit, setAudit] = useState<Audit | null>(initialAudit);
   const [ssl, setSsl] = useState<SslInfo | null>(initialSsl);
   const [running, setRunning] = useState<"audit" | "ssl" | null>(null);
+  const [auditError, setAuditError] = useState<string | null>(
+    initialAudit?.error ? friendlyAuditError(initialAudit.error) : null
+  );
 
   const cls = audit?.cls !== null && audit?.cls !== undefined ? audit.cls / 1000 : null;
 
@@ -40,6 +51,7 @@ export default function SiteInsights({ siteId, initialAudit, initialSsl }: SiteI
       const json = await res.json();
       if (json.performance !== undefined || json.error) {
         setAudit(json as Audit);
+        setAuditError(json.error ? friendlyAuditError(String(json.error)) : null);
       }
     } finally {
       setRunning(null);
@@ -136,8 +148,11 @@ export default function SiteInsights({ siteId, initialAudit, initialSsl }: SiteI
             </p>
           </div>
         )}
-        {audit?.error && (
-          <p className="mt-3 text-xs text-error">Error: {audit.error}</p>
+        {auditError && (
+          <p className="mt-3 flex items-center gap-2 text-xs text-error">
+            <MaterialIcon name="error_outline" className="text-sm" />
+            {auditError}
+          </p>
         )}
       </div>
 

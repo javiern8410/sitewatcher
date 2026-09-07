@@ -32,7 +32,10 @@ export async function POST(_request: Request, { params }: { params: Params }) {
     const audit = await runAuditForSite(uuid);
     return NextResponse.json(audit);
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Error del servidor";
-    return NextResponse.json({ error: message }, { status: 500 });
+    void err;
+    return NextResponse.json(
+      { error: "Error interno al ejecutar la auditoría. Intenta nuevamente." },
+      { status: 500 }
+    );
   }
 }
