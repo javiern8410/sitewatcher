@@ -22,6 +22,12 @@ export async function getUserByClerkId(clerkId: string) {
   return result[0] ?? null;
 }
 
+export async function getUserById(id: string) {
+  const db = getDb();
+  const result = await db.select().from(users).where(eq(users.id, id)).limit(1);
+  return result[0] ?? null;
+}
+
 export async function updateUserPlan(clerkId: string, plan: PlanTier) {
   const db = getDb();
   const [updated] = await db

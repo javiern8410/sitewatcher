@@ -88,7 +88,11 @@ export default function SiteDashboard({
         <SiteInsights siteId={site.id} initialAudit={audit ?? null} initialSsl={ssl ?? null} />
 
         {/* Uptime History */}
-        <UptimeHistoryPanel siteId={site.id} initialChecks={checks} />
+        <UptimeHistoryPanel
+          siteId={site.id}
+          initialChecks={checks}
+          maxHistoryDays={data.historyDays}
+        />
 
         {/* Server Info */}
         <div className="glass-panel rounded-xl p-6">
@@ -198,7 +202,7 @@ export default function SiteDashboard({
             </table>
           </div>
           <div className="border-t border-outline-variant/20 p-4 text-center">
-            <ViewLogsButton siteId={site.id} />
+            <ViewLogsButton siteId={site.id} maxHours={data.historyDays * 24} />
           </div>
         </div>
       </div>

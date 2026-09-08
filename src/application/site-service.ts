@@ -14,8 +14,8 @@ import {
   sql,
 } from "drizzle-orm";
 import type { SiteWithStats, DashboardData, Check, CheckStatus } from "@/domain/types";
-import { getLimitsForPlan, type PlanTier } from "@/domain/plans";
-import { getUserByClerkId, getOrCreateUser } from "./user-service";
+import { getLimitsForPlan, historyDaysForPlan, GUEST_PLAN, type PlanTier } from "@/domain/plans";
+import { getUserByClerkId, getUserById, getOrCreateUser } from "./user-service";
 
 export async function createSite(
   url: string,
@@ -40,6 +40,7 @@ export async function createSite(
     }
     userId = user.id;
     const limits = getLimitsForPlan(user.plan as PlanTier);
+    intervalMinutes = Math.max(intervalMinutes, limits.checkIntervalMinutes);
     const siteCount = await db
       .select({ count: drizzleCount() })
       .from(sites)
@@ -50,6 +51,7 @@ export async function createSite(
     }
   } else {
     expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    intervalMinutes = Math.max(intervalMinutes, GUEST_PLAN.checkIntervalMinutes);
   }
 
   const [site] = await db
@@ -204,7 +206,10 @@ export async function getDashboardData(uuid: string): Promise<DashboardData | nu
   const db = getDb();
   const now = new Date();
   const dayMs = 24 * 60 * 60 * 1000;
-  const thirtyDaysAgo = new Date(now.getTime() - 30 * dayMs);
+
+  const owner = site.userId ? await getUserById(site.userId) : null;
+  const historyDays = historyDaysForPlan(owner ? (owner.plan as PlanTier) : null);
+  const historyStart = new Date(now.getTime() - historyDays * dayMs);
 
   const [oldestCheck] = await db
     .select({ checkedAt: checks.checkedAt })
@@ -213,8 +218,8 @@ export async function getDashboardData(uuid: string): Promise<DashboardData | nu
     .orderBy(asc(checks.checkedAt))
     .limit(1);
 
-  let windowStart = thirtyDaysAgo;
-  if (oldestCheck?.checkedAt && oldestCheck.checkedAt > thirtyDaysAgo) {
+  let windowStart = historyStart;
+  if (oldestCheck?.checkedAt && oldestCheck.checkedAt > historyStart) {
     windowStart = oldestCheck.checkedAt;
   }
 
@@ -232,6 +237,7 @@ export async function getDashboardData(uuid: string): Promise<DashboardData | nu
   return {
     site,
     checks: siteChecks,
+    historyDays,
     stats: {
       uptime: totalChecks > 0 ? (okChecks / totalChecks) * 100 : 100,
       avgResponseMs:
@@ -365,7 +371,11 @@ export async function getAlertsByUser(
   if (siteIds.length === 0) return [];
 
   const conditions = [inArray(checks.siteId, siteIds), ne(checks.status, "ok")];
-  const from = filter.from ?? new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+  const from =
+    filter.from ??
+    new Date(
+      Date.now() - historyDaysForPlan(user.plan as PlanTier | null) * 24 * 60 * 60 * 1000
+    );
   conditions.push(gte(checks.checkedAt, from));
   if (filter.to) conditions.push(lte(checks.checkedAt, filter.to));
 

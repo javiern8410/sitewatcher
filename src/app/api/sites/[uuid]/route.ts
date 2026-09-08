@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { updateSite, deleteSite } from "@/application/site-service";
+import { getUserByClerkId } from "@/application/user-service";
+import { minIntervalForPlan, type PlanTier } from "@/domain/plans";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,13 +24,15 @@ export async function PATCH(request: Request, { params }: { params: Params }) {
       data.name = typeof body.name === "string" ? body.name.trim() : null;
     }
     if (body.intervalMinutes !== undefined) {
+      const user = await getUserByClerkId(userId);
+      const min = minIntervalForPlan(user ? (user.plan as PlanTier) : null);
       if (
         typeof body.intervalMinutes !== "number" ||
-        body.intervalMinutes < 1 ||
+        body.intervalMinutes < min ||
         body.intervalMinutes > 60
       ) {
         return NextResponse.json(
-          { error: "Intervalo inválido (1-60 minutos)" },
+          { error: `Intervalo inválido (${min}-60 minutos para tu plan)` },
           { status: 400 }
         );
       }

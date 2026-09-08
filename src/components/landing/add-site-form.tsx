@@ -8,9 +8,10 @@ import { MaterialIcon } from "@/components/dashboard/material-icon";
 
 interface AddSiteFormProps {
   isAuthenticated: boolean;
+  minInterval?: number;
 }
 
-export function AddSiteForm({ isAuthenticated }: AddSiteFormProps) {
+export function AddSiteForm({ isAuthenticated, minInterval }: AddSiteFormProps) {
   const [url, setUrl] = useState("");
   const [name, setName] = useState("");
   const [interval, setInterval] = useState(5);
@@ -23,7 +24,7 @@ export function AddSiteForm({ isAuthenticated }: AddSiteFormProps) {
   const router = useRouter();
 
   const isPublic = !isAuthenticated;
-  const minInterval = isPublic ? 5 : 1;
+  const min = isPublic ? 5 : (minInterval ?? 5);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -138,16 +139,16 @@ export function AddSiteForm({ isAuthenticated }: AddSiteFormProps) {
           <input
             id="intervalSlider"
             type="range"
-            min={minInterval}
+            min={min}
             max={60}
             value={interval}
             onChange={(e) =>
-              setInterval(Math.max(minInterval, Number(e.target.value)))
+              setInterval(Math.max(min, Number(e.target.value)))
             }
             className="h-2 w-full cursor-pointer appearance-none rounded-lg bg-surface-variant accent-primary"
           />
           <div className="flex justify-between px-1 text-xs text-outline">
-            <span>{minInterval} min</span>
+            <span>{min} min</span>
             <span>60 mins</span>
           </div>
         </div>

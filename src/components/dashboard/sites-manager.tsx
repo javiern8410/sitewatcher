@@ -10,11 +10,12 @@ import { formatMs, formatUptime } from "@/domain/utils";
 
 interface SitesManagerProps {
   sites: SiteWithStats[];
+  minInterval?: number;
 }
 
 const ICONS = ["language", "database", "image", "dns", "cloud", "hub"];
 
-export function SitesManager({ sites }: SitesManagerProps) {
+export function SitesManager({ sites, minInterval = 5 }: SitesManagerProps) {
   const router = useRouter();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -75,6 +76,7 @@ export function SitesManager({ sites }: SitesManagerProps) {
             key={site.id}
             site={site}
             pending={pending}
+            minInterval={minInterval}
             onCancel={() => setEditingId(null)}
             onSave={(name, interval) => saveEdit(site, name, interval)}
           />
@@ -162,11 +164,13 @@ export function SitesManager({ sites }: SitesManagerProps) {
 function SiteEditRow({
   site,
   pending,
+  minInterval = 5,
   onCancel,
   onSave,
 }: {
   site: SiteWithStats;
   pending: boolean;
+  minInterval?: number;
   onCancel: () => void;
   onSave: (name: string, intervalMinutes: number) => void;
 }) {
@@ -195,7 +199,7 @@ function SiteEditRow({
           <div className="flex items-center gap-3">
             <input
               type="range"
-              min={1}
+              min={minInterval}
               max={60}
               value={interval}
               onChange={(e) => setInterval(Number(e.target.value))}

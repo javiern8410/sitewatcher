@@ -11,6 +11,7 @@ interface DashboardOverviewProps {
   sites: SiteWithStats[];
   checks: Check[];
   query?: string;
+  minInterval?: number;
 }
 
 const ICONS = ["language", "database", "image", "dns", "cloud", "hub"];
@@ -20,6 +21,7 @@ export async function DashboardOverview({
   sites,
   checks,
   query,
+  minInterval,
 }: DashboardOverviewProps) {
   const activeSites = sites.filter((s) => s.uptime >= 0);
   const avgUptime =
@@ -198,7 +200,7 @@ export async function DashboardOverview({
               Nuevo monitor
             </Link>
           </div>
-          <SitesManager sites={sites} />
+          <SitesManager sites={sites} minInterval={minInterval} />
         </section>
 
         {/* Trends & Alerts Section */}

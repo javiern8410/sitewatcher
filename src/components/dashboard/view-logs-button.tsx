@@ -11,9 +11,15 @@ import {
 import type { Check } from "@/domain/types";
 import { formatMs } from "@/domain/utils";
 
-const HOURS = 90 * 24;
+const MAX_HOURS = 90 * 24;
 
-export function ViewLogsButton({ siteId }: { siteId: string }) {
+export function ViewLogsButton({
+  siteId,
+  maxHours = MAX_HOURS,
+}: {
+  siteId: string;
+  maxHours?: number;
+}) {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -24,7 +30,7 @@ export function ViewLogsButton({ siteId }: { siteId: string }) {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/api/checks/${siteId}?hours=${HOURS}`);
+      const res = await fetch(`/api/checks/${siteId}?hours=${maxHours}`);
       if (!res.ok) {
         setError("No se pudieron cargar los logs");
         setChecks([]);
@@ -39,7 +45,7 @@ export function ViewLogsButton({ siteId }: { siteId: string }) {
       setLoading(false);
       setLoaded(true);
     }
-  }, [siteId]);
+  }, [siteId, maxHours]);
 
   function openModal() {
     setOpen(true);
@@ -86,7 +92,7 @@ export function ViewLogsButton({ siteId }: { siteId: string }) {
                   {checks.length === 0 ? (
                     <tr>
                       <td colSpan={5} className="p-6 text-center text-on-surface-variant">
-                        Sin chequeos registrados en los últimos 90 días
+                        Sin chequeos registrados en el historial disponible
                       </td>
                     </tr>
                   ) : (
