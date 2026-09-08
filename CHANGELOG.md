@@ -6,6 +6,16 @@ Formato: últimos cambios primero. Cada entrada agrupa los commits relacionados 
 
 ---
 
+## Dashboard: reducir carga de BD en el panel de logs — ✅ aplicado
+
+- `getDashboardData` calcula ahora las estadísticas del panel (uptime, ok/warning/critical y promedio de respuesta) con **agregados SQL** (`GROUP BY status` con `count(id)`, `count(responseMs)` y `avg(responseMs)`) en vez de cargar todos los checks y procesarlos en JS.
+- La lista de checks del dashboard se acota con `.limit(RECENT_CHECKS_LIMIT)` (nueva constante `RECENT_CHECKS_LIMIT = 1500`): el panel muestra contexto reciente del histórico sin arrastrar la ventana completa por plan (hasta 90 días en Premium) en cada render.
+- La tabla "Diagnostic Logs" muestra los **10 logs más recientes** (antes 20); el histórico completo sigue disponible bajo demanda vía el modal "Ver todos los logs" (`GET /api/checks/[uuid]?hours=`) y el cambio de rango de `UptimeHistoryPanel`.
+
+**Decisión:** el resumen del panel se resuelve en la BD (una sola query agregada); al cliente solo llegan los checks recientes (1500) para el uptime inicial y la tabla resumida. El histórico completo no se mueve al cliente por defecto.
+
+---
+
 ## Fix: tokens de color `error`/`on-error` faltantes — ✅ aplicado
 
 - **Causa raíz**: el tema Material definía `--error-container`/`--on-error-container` pero **no** `--error`/`--on-error`, por lo que clases como `bg-error`, `text-error`, `text-on-error`, `border-error` no generaban ningún estilo (Tailwind las descartaba en silencio). El botón de eliminar parecía "igual que antes" precisamente por esto.

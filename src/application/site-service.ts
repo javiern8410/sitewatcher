@@ -11,11 +11,14 @@ import {
   ne,
   inArray,
   count as drizzleCount,
+  avg as drizzleAvg,
   sql,
 } from "drizzle-orm";
 import type { SiteWithStats, DashboardData, Check, CheckStatus } from "@/domain/types";
 import { getLimitsForPlan, historyDaysForPlan, GUEST_PLAN, type PlanTier } from "@/domain/plans";
 import { getUserByClerkId, getUserById, getOrCreateUser } from "./user-service";
+
+const RECENT_CHECKS_LIMIT = 1500;
 
 export async function createSite(
   url: string,
@@ -223,16 +226,43 @@ export async function getDashboardData(uuid: string): Promise<DashboardData | nu
     windowStart = oldestCheck.checkedAt;
   }
 
+  const historyWhere = and(eq(checks.siteId, uuid), gte(checks.checkedAt, windowStart));
+
+  const statusAgg = (await db
+    .select({
+      status: checks.status,
+      total: drizzleCount(checks.id),
+      nonNull: drizzleCount(checks.responseMs),
+      avgMs: drizzleAvg(checks.responseMs),
+    })
+    .from(checks)
+    .where(historyWhere)
+    .groupBy(checks.status)) as unknown as Array<{
+    status: string;
+    total: number;
+    nonNull: number;
+    avgMs: number | null;
+  }>;
+
+  const totalChecks = statusAgg.reduce((sum, row) => sum + Number(row.total), 0);
+  const statusCount = (status: string) =>
+    statusAgg.find((row) => row.status === status)?.total ?? 0;
+  const okChecks = statusCount("ok");
+  const warningChecks = statusCount("warning");
+  const criticalChecks = statusCount("critical");
+
+  const sumResponseMs = statusAgg.reduce(
+    (sum, row) => sum + (Number(row.avgMs) || 0) * Number(row.nonNull),
+    0
+  );
+  const avgResponseMs = totalChecks > 0 ? Math.round(sumResponseMs / totalChecks) : 0;
+
   const siteChecks = (await db
     .select()
     .from(checks)
-    .where(and(eq(checks.siteId, uuid), gte(checks.checkedAt, windowStart)))
-    .orderBy(desc(checks.checkedAt))) as Check[];
-
-  const okChecks = siteChecks.filter((c) => c.status === "ok").length;
-  const warningChecks = siteChecks.filter((c) => c.status === "warning").length;
-  const criticalChecks = siteChecks.filter((c) => c.status === "critical").length;
-  const totalChecks = siteChecks.length;
+    .where(historyWhere)
+    .orderBy(desc(checks.checkedAt))
+    .limit(RECENT_CHECKS_LIMIT)) as Check[];
 
   return {
     site,
@@ -240,12 +270,7 @@ export async function getDashboardData(uuid: string): Promise<DashboardData | nu
     historyDays,
     stats: {
       uptime: totalChecks > 0 ? (okChecks / totalChecks) * 100 : 100,
-      avgResponseMs:
-        totalChecks > 0
-          ? Math.round(
-              siteChecks.reduce((sum, c) => sum + (c.responseMs ?? 0), 0) / totalChecks
-            )
-          : 0,
+      avgResponseMs,
       totalChecks,
       okChecks,
       warningChecks,
