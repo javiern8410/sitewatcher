@@ -1,13 +1,13 @@
 import Link from "next/link";
-import type { User } from "@clerk/nextjs/server";
 import { Show, UserButton } from "@clerk/nextjs";
 import { MaterialIcon } from "./material-icon";
 import { cn } from "@/lib/utils";
 import { MonitorSearch } from "./monitor-search";
 import { NotificationBell } from "./notification-bell";
+import type { DashboardUser } from "./get-user";
 
 interface DashboardShellProps {
-  user: User | null;
+  user: DashboardUser | null;
   active?: "dashboard" | "alerts";
   children: React.ReactNode;
   title?: string;
@@ -97,10 +97,10 @@ export function DashboardShell({
               />
               <div className="flex flex-col">
                 <span className="text-sm font-medium text-on-surface">
-                  {user?.fullName ?? "Administrador"}
+                  {user?.name ?? "Administrador"}
                 </span>
                 <span className="text-xs font-semibold text-outline">
-                  {user?.primaryEmailAddress?.emailAddress ?? "admin@sitehealth.com"}
+                  {user?.email ?? "admin@sitehealth.com"}
                 </span>
               </div>
             </div>

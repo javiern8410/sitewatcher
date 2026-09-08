@@ -1,13 +1,13 @@
 import Link from "next/link";
-import type { User } from "@clerk/nextjs/server";
 import { DashboardShell } from "./shell";
 import { MaterialIcon } from "./material-icon";
 import { SitesManager } from "./sites-manager";
 import type { SiteWithStats, Check } from "@/domain/types";
 import { formatUptime, formatMs, timeAgo } from "@/domain/utils";
+import type { DashboardUser } from "./get-user";
 
 interface DashboardOverviewProps {
-  user: User | null;
+  user: DashboardUser | null;
   sites: SiteWithStats[];
   checks: Check[];
   query?: string;

@@ -1,15 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import type { User } from "@clerk/nextjs/server";
 import { toast } from "sonner";
 import Link from "next/link";
 import { DashboardShell } from "./shell";
 import { MaterialIcon } from "./material-icon";
 import type { NotificationItem } from "@/application/notifications-service";
+import type { DashboardUser } from "./get-user";
 
 interface NotificationsDashboardProps {
-  user: User | null;
+  user: DashboardUser | null;
   items: NotificationItem[];
   unreadCount: number;
 }

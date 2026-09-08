@@ -1,14 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import type { User } from "@clerk/nextjs/server";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { DashboardShell } from "./shell";
 import type { UserSettings } from "@/application/user-settings-service";
+import type { DashboardUser } from "./get-user";
 
 interface SettingsDashboardProps {
-  user: User | null;
+  user: DashboardUser | null;
   settings: UserSettings;
 }
 
@@ -84,7 +84,7 @@ export function SettingsDashboard({ user, settings }: SettingsDashboardProps) {
                 Nombre de usuario
               </label>
               <p className="text-on-surface">
-                {user?.firstName ?? user?.fullName ?? "Sin nombre"}
+                {user?.name ?? "Sin nombre"}
               </p>
             </div>
             <div>
@@ -92,7 +92,7 @@ export function SettingsDashboard({ user, settings }: SettingsDashboardProps) {
                 Email
               </label>
               <p className="text-on-surface">
-                {user?.emailAddresses?.[0]?.emailAddress ?? "Sin email"}
+                {user?.email ?? "Sin email"}
               </p>
             </div>
           </div>

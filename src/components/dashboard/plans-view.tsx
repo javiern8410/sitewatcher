@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import type { User } from "@clerk/nextjs/server";
 import { toast } from "sonner";
 import { DashboardShell } from "./shell";
 import { MaterialIcon } from "./material-icon";
 import { PLAN_PRICES, PLAN_LIMITS } from "@/domain/plans";
 import type { PlanTier } from "@/domain/plans";
+import type { DashboardUser } from "./get-user";
 
 const PLAN_LABELS: Record<string, string> = {
   free: "Gratis",
@@ -21,7 +21,7 @@ const PLAN_COLORS: Record<string, string> = {
 };
 
 interface PlansDashboardProps {
-  user: User | null;
+  user: DashboardUser | null;
   currentPlan: string;
 }
 

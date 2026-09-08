@@ -1,4 +1,3 @@
-import type { User } from "@clerk/nextjs/server";
 import { DashboardShell } from "./shell";
 import { MaterialIcon } from "./material-icon";
 import SiteInsights from "./site-insights";
@@ -8,10 +7,11 @@ import { SiteActions } from "./site-actions";
 import { ViewLogsButton } from "./view-logs-button";
 import type { DashboardData, Audit, SslInfo } from "@/domain/types";
 import { formatMs, timeAgo } from "@/domain/utils";
+import type { DashboardUser } from "./get-user";
 
 interface SiteDashboardProps {
   data: DashboardData;
-  user?: User | null;
+  user?: DashboardUser | null;
   audit?: Audit | null;
   ssl?: SslInfo | null;
   hasPreview?: boolean;

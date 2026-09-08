@@ -1,4 +1,3 @@
-import type { User } from "@clerk/nextjs/server";
 import {
   Table,
   TableBody,
@@ -11,13 +10,14 @@ import { Badge } from "@/components/ui/badge";
 import { DashboardShell } from "./shell";
 import type { SiteWithStats, Check } from "@/domain/types";
 import { formatMs, getStatusBadgeVariant } from "@/domain/utils";
+import type { DashboardUser } from "./get-user";
 
 interface AlertWithSite extends Check {
   siteName: string;
 }
 
 interface DashboardAlertsViewProps {
-  user: User | null;
+  user: DashboardUser | null;
   sites: SiteWithStats[];
   alerts: AlertWithSite[];
   from: Date;
