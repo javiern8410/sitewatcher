@@ -21,7 +21,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     getDashboardUser(),
     getUserByClerkId(userId),
     getSitesByUserId(userId),
-    getRecentChecksByUser(userId, 30),
+    getRecentChecksByUser(userId, 2000),
   ]);
 
   const filteredSites = q?.trim()

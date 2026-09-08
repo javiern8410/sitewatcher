@@ -2,6 +2,7 @@ import Link from "next/link";
 import { DashboardShell } from "./shell";
 import { MaterialIcon } from "./material-icon";
 import { SitesManager } from "./sites-manager";
+import { ResponseTrendChart } from "./response-trend-chart";
 import type { SiteWithStats, Check } from "@/domain/types";
 import { formatUptime, formatMs, timeAgo } from "@/domain/utils";
 import type { DashboardUser } from "./get-user";
@@ -33,8 +34,6 @@ export async function DashboardOverview({
     .filter((c) => c.status !== "ok")
     .slice(0, 3)
     .map((c) => ({ check: c, site: sites.find((s) => s.id === c.siteId) }));
-
-  const trendData = [...checks].slice(0, 20).reverse();
 
   return (
     <DashboardShell user={user} active="dashboard" title="Site Monitor">
@@ -211,12 +210,8 @@ export async function DashboardOverview({
               <h3 className="text-2xl font-semibold text-on-surface">
                 Response Time Trends
               </h3>
-              <select className="block rounded-lg border border-outline-variant/30 bg-surface p-2 text-sm text-on-surface focus:border-primary focus:ring-primary">
-                <option>Últimas 24 horas</option>
-                <option>Últimos 7 días</option>
-              </select>
             </div>
-            <TrendChart checks={trendData} />
+            <ResponseTrendChart checks={checks} sites={sites} />
           </div>
 
           {/* Recent Alerts */}
@@ -292,67 +287,6 @@ function Sparkbars({ uptime }: { uptime: number }) {
           />
         );
       })}
-    </div>
-  );
-}
-
-function TrendChart({ checks }: { checks: Check[] }) {
-  const ys = checks.slice(0, 10).map((c) => c.responseMs ?? 0);
-  const max = Math.max(...ys, 1);
-  const linePts = ys.map((y, i) => {
-    const x = (i / Math.max(ys.length - 1, 1)) * 100;
-    const yy = 100 - (y / max) * 70 - 15;
-    return [x, yy] as const;
-  });
-  const areaPath =
-    `M${linePts[0]?.[0] ?? 0},100 ` +
-    linePts.map(([x, y]) => `L${x.toFixed(1)},${y.toFixed(1)}`).join(" ") +
-    " L100,100 Z";
-  const linePath =
-    "M" + linePts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" L");
-
-  return (
-    <div className="relative mt-4 h-48 w-full flex-1">
-      <div className="absolute left-0 top-0 flex h-full w-8 flex-col justify-between pb-6 pr-2 text-right text-xs text-outline">
-        <span>{max}</span>
-        <span>{Math.round(max / 2)}</span>
-        <span>0</span>
-      </div>
-      <div className="relative ml-10 h-full border-b border-l border-outline-variant/20 pb-6">
-        {[0, 1, 2, 3].map((i) => (
-          <div
-            key={i}
-            className="absolute w-full border-t border-outline-variant/10"
-            style={{ top: `${(i / 4) * 100}%` }}
-          />
-        ))}
-        <svg
-          className="absolute inset-0 h-[calc(100%-24px)] w-full overflow-visible"
-          preserveAspectRatio="none"
-          viewBox="0 0 100 100"
-        >
-          <defs>
-            <linearGradient id="swLineGrad" x1="0%" x2="0%" y1="0%" y2="100%">
-              <stop offset="0%" stopColor="rgba(45, 212, 191, 0.4)" />
-              <stop offset="100%" stopColor="rgba(45, 212, 191, 0.0)" />
-            </linearGradient>
-          </defs>
-          <path d={areaPath} fill="url(#swLineGrad)" />
-          <path
-            className="text-primary-container"
-            d={linePath}
-            fill="none"
-            stroke="currentColor"
-            strokeLinecap="round"
-            strokeWidth="2"
-          />
-        </svg>
-        <div className="absolute bottom-0 flex w-full translate-y-full justify-between pt-2 text-xs text-outline">
-          {["L", "M", "X", "J", "V", "S", "D"].map((d) => (
-            <span key={d}>{d}</span>
-          ))}
-        </div>
-      </div>
     </div>
   );
 }

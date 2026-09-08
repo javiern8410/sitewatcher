@@ -6,6 +6,21 @@ Formato: últimos cambios primero. Cada entrada agrupa los commits relacionados 
 
 ---
 
+## Gráfico Response Time Trends — ✅ aplicado
+
+- Nuevo componente cliente `src/components/dashboard/response-trend-chart.tsx` que sustituye al sparkline SVG manual (`TrendChart`) y al selector inactivo del panel.
+- Usa `AreaChart` de Tremor (Recharts) con gradiente, área interactiva, leyenda clicable y tooltip personalizado (muestra sitio, valor en ms y estado OK/Lento/Caído).
+- Interactividad real:
+  - selector de rango dinámico (24 h / 7 d / 30 d / 90 d) — solo se muestran rangos con datos basados en la antigüedad real de los checks;
+  - selector de sitio o "Todos los sitios";
+  - la leyenda se puede clicar para aislar un sitio (evento `category` de Tremor) y volver a clicar para restaurar;
+  - los datos se agregan en buckets de ~240 puntos con el último check del período (funciona de 24 h a 90 d sin saturar el render).
+- Barra de métricas: Último, Promedio, Mediana (p50), P95 e Incidencias (destacado en rojo si hay alguna).
+- `nuevo` dashboard carga ahora 2000 checks (`getRecentChecksByUser`) en vez de 30, para que la tendencia tenga datos reales.
+- La tendencia se ancla al check más reciente (no a `Date.now()`) para evitar impurezas en render y cortes en el borde derecho.
+
+---
+
 ## Confirmación al eliminar cuenta — ✅ aplicado
 
 **Commit:** `0fd7c85`
