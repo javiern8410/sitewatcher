@@ -2,6 +2,7 @@ import { getDb } from "@/infrastructure/db";
 import { users } from "@/infrastructure/db/schema";
 import { eq } from "drizzle-orm";
 import type { PlanTier } from "@/domain/plans";
+import { clerkClient } from "@clerk/nextjs/server";
 
 export async function getOrCreateUser(clerkId: string, email: string) {
   const db = getDb();
@@ -34,4 +35,11 @@ export async function updateUserPlan(clerkId: string, plan: PlanTier) {
 export async function deleteUserByClerkId(clerkId: string) {
   const db = getDb();
   await db.delete(users).where(eq(users.clerkId, clerkId));
+  try {
+    const client = await clerkClient();
+    await client.users.deleteUser(clerkId);
+  } catch {
+    // Si falla la llamada a Clerk (red/throttling), el row de la BD ya fue
+    // eliminado y getOrCreateUserSettings se auto-repara recreándolo.
+  }
 }

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
+import { useClerk } from "@clerk/nextjs";
 import { DashboardShell } from "./shell";
 import type { UserSettings } from "@/application/user-settings-service";
 import type { DashboardUser } from "./get-user";
@@ -14,6 +15,7 @@ interface SettingsDashboardProps {
 
 export function SettingsDashboard({ user, settings }: SettingsDashboardProps) {
   const router = useRouter();
+  const clerk = useClerk();
   const [form, setForm] = useState({
     timezone: settings.timezone,
     locale: settings.locale,
@@ -57,6 +59,7 @@ export function SettingsDashboard({ user, settings }: SettingsDashboardProps) {
         return;
       }
       toast.success("Cuenta eliminada. Redirigiendo...");
+      await clerk.signOut();
       router.push("/");
     } catch {
       toast.error("Error de conexión");

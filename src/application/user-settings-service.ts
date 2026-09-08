@@ -1,7 +1,8 @@
 import { getDb } from "@/infrastructure/db";
 import { userSettings } from "@/infrastructure/db/schema";
 import { eq } from "drizzle-orm";
-import { getUserByClerkId } from "./user-service";
+import { clerkClient } from "@clerk/nextjs/server";
+import { getUserByClerkId, getOrCreateUser } from "./user-service";
 
 export interface UserSettings {
   userId: string;
@@ -26,9 +27,17 @@ export async function getOrCreateUserSettings(
   clerkId: string
 ): Promise<UserSettings> {
   const db = getDb();
-  const user = await getUserByClerkId(clerkId);
+  let user = await getUserByClerkId(clerkId);
   if (!user) {
-    throw new Error("Usuario no encontrado");
+    // Auto-reparación: si el row de la BD falta (p. ej. cuenta eliminada
+    // con sesión aún válida), se recrea desde el usuario de Clerk.
+    const client = await clerkClient();
+    const clerkUser = await client.users.getUser(clerkId);
+    const email =
+      clerkUser.primaryEmailAddress?.emailAddress ??
+      clerkUser.emailAddresses?.[0]?.emailAddress ??
+      "";
+    user = await getOrCreateUser(clerkId, email);
   }
 
   const existing = await db
