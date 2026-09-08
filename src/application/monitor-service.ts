@@ -1,7 +1,9 @@
 import { getDb } from "@/infrastructure/db";
 import { sites, checks } from "@/infrastructure/db/schema";
 import { logExternalError, logExternalWarning } from "@/infrastructure/logging";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, desc, sql } from "drizzle-orm";
+import { notifyStateChange } from "./alert-service";
+import type { Check } from "@/domain/types";
 
 interface ProbeResult {
   status: "ok" | "warning" | "critical";
@@ -94,6 +96,17 @@ export async function runChecks() {
         error: result.error,
       });
 
+      const recent = (await db
+        .select()
+        .from(checks)
+        .where(eq(checks.siteId, site.id))
+        .orderBy(desc(checks.checkedAt))
+        .limit(2)) as Check[];
+
+      if (recent.length >= 2) {
+        await notifyStateChange({ site, previous: recent[1], current: recent[0] });
+      }
+
       await db
         .update(sites)
         .set({ lastCheckedAt: new Date() })
@@ -139,6 +152,17 @@ export async function checkSiteById(
     responseMs: result.responseMs,
     error: result.error,
   });
+
+  const recent = (await db
+    .select()
+    .from(checks)
+    .where(eq(checks.siteId, site.id))
+    .orderBy(desc(checks.checkedAt))
+    .limit(2)) as Check[];
+
+  if (recent.length >= 2) {
+    await notifyStateChange({ site, previous: recent[1], current: recent[0] });
+  }
 
   await db
     .update(sites)
