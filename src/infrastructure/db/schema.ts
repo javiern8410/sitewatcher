@@ -21,6 +21,41 @@ export const users = pgTable(
   (table) => [index("idx_users_clerk_id").on(table.clerkId)]
 );
 
+export const userSettings = pgTable(
+  "user_settings",
+  {
+    userId: uuid("user_id")
+      .primaryKey()
+      .references(() => users.id, { onDelete: "cascade" }),
+    timezone: text("timezone").notNull().default("UTC"),
+    locale: text("locale").notNull().default("es"),
+    theme: text("theme").notNull().default("light"),
+    emailAlerts: boolean("email_alerts").notNull().default(true),
+    defaultHistoryDays: integer("default_history_days").notNull().default(30),
+    webhookUrl: text("webhook_url"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index("idx_user_settings_user_id").on(table.userId)]
+);
+
+export const notifications = pgTable(
+  "notifications",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull().default("system"),
+    title: text("title").notNull(),
+    body: text("body"),
+    link: text("link"),
+    readAt: timestamp("read_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("idx_notifications_user_id").on(table.userId),
+    index("idx_notifications_read_at").on(table.readAt),
+  ]
+);
+
 export const sites = pgTable(
   "sites",
   {

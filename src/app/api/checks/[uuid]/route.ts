@@ -2,11 +2,11 @@ import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { getSiteForViewer, getChecksByWindow } from "@/application/site-service";
 import { checkSiteById } from "@/application/monitor-service";
+import { getUserById } from "@/application/user-service";
+import { historyDaysForPlan, type PlanTier } from "@/domain/plans";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-const MAX_HOURS = 90 * 24;
 
 type Params = Promise<{ uuid: string }>;
 
@@ -40,8 +40,10 @@ export async function GET(request: Request, { params }: { params: Params }) {
 
   const url = new URL(request.url);
   const hoursParam = url.searchParams.get("hours");
+  const owner = site.userId ? await getUserById(site.userId) : null;
+  const maxHours = historyDaysForPlan(owner ? (owner.plan as PlanTier) : null) * 24;
   const hours = Math.min(
-    MAX_HOURS,
+    maxHours,
     Math.max(1, Number.parseInt(hoursParam ?? "24", 10) || 24)
   );
 

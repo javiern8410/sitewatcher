@@ -1,16 +1,17 @@
-import type { User } from "@clerk/nextjs/server";
 import { DashboardShell } from "./shell";
 import { MaterialIcon } from "./material-icon";
 import SiteInsights from "./site-insights";
 import SitePreview from "./site-preview";
 import { UptimeHistoryPanel } from "./uptime-history-panel";
 import { SiteActions } from "./site-actions";
+import { ViewLogsButton } from "./view-logs-button";
 import type { DashboardData, Audit, SslInfo } from "@/domain/types";
 import { formatMs, timeAgo } from "@/domain/utils";
+import type { DashboardUser } from "./get-user";
 
 interface SiteDashboardProps {
   data: DashboardData;
-  user?: User | null;
+  user?: DashboardUser | null;
   audit?: Audit | null;
   ssl?: SslInfo | null;
   hasPreview?: boolean;
@@ -87,7 +88,11 @@ export default function SiteDashboard({
         <SiteInsights siteId={site.id} initialAudit={audit ?? null} initialSsl={ssl ?? null} />
 
         {/* Uptime History */}
-        <UptimeHistoryPanel siteId={site.id} initialChecks={checks} />
+        <UptimeHistoryPanel
+          siteId={site.id}
+          initialChecks={checks}
+          maxHistoryDays={data.historyDays}
+        />
 
         {/* Server Info */}
         <div className="glass-panel rounded-xl p-6">
@@ -197,9 +202,7 @@ export default function SiteDashboard({
             </table>
           </div>
           <div className="border-t border-outline-variant/20 p-4 text-center">
-            <button className="text-xs text-primary hover:text-primary-fixed">
-              Ver todos los logs
-            </button>
+            <ViewLogsButton siteId={site.id} maxHours={data.historyDays * 24} />
           </div>
         </div>
       </div>

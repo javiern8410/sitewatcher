@@ -11,6 +11,11 @@ Dashboard de monitorización de sitios web (estilo Nagios moderno). Un usuario a
 - **Tremor** (gráficos del dashboard)
 - **Vercel** (deploy, plan Hobby)
 
+## Documentación
+
+- [CHANGELOG.md](./CHANGELOG.md) — cambios aplicados y decisiones de diseño
+- [ROADMAP.md](./ROADMAP.md) — pendientes por prioridad
+
 ## Características
 
 - Agregar URL de un sitio y monitorear disponibilidad

@@ -1,5 +1,7 @@
 import { auth } from "@clerk/nextjs/server";
 import { getSitesByUserId, getAlertsByUser } from "@/application/site-service";
+import { getUserByClerkId } from "@/application/user-service";
+import { historyDaysForPlan, type PlanTier } from "@/domain/plans";
 import { DashboardAlertsView } from "@/components/dashboard/alerts-view";
 import { getDashboardUser } from "@/components/dashboard/get-user";
 
@@ -15,9 +17,11 @@ export default async function AlertsPage({
 
   const params = await searchParams;
   const dayMs = 24 * 60 * 60 * 1000;
-  // force-dynamic: se re-renderiza por request, Date.now() es correcto aquí
-  // eslint-disable-next-line react-hooks/purity
-  const defaultFrom = new Date(Date.now() - 30 * dayMs);
+  const dbUser = await getUserByClerkId(userId);
+  const defaultFrom = new Date(
+    // eslint-disable-next-line react-hooks/purity
+    Date.now() - historyDaysForPlan(dbUser ? (dbUser.plan as PlanTier) : null) * dayMs
+  );
 
   const from = params.from ? new Date(params.from) : defaultFrom;
   const to = params.to ? new Date(params.to) : null;

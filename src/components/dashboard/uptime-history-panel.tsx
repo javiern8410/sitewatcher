@@ -19,6 +19,7 @@ type RangeKey = (typeof RANGES)[number]["key"];
 interface UptimeHistoryPanelProps {
   siteId: string;
   initialChecks: Check[];
+  maxHistoryDays?: number;
 }
 
 function filterChecks(checks: Check[], windowMs: number): Check[] {
@@ -94,12 +95,14 @@ interface CachedRange {
 export function UptimeHistoryPanel({
   siteId,
   initialChecks,
+  maxHistoryDays = 90,
 }: UptimeHistoryPanelProps) {
   const [range, setRange] = useState<RangeKey>("24h");
   const [fetchedByRange, setFetchedByRange] = useState<Record<string, CachedRange>>({});
   const [erroredByRange, setErroredByRange] = useState<Record<string, string>>({});
 
-  const selected = RANGES.find((r) => r.key === range) ?? RANGES[0];
+  const availableRanges = RANGES.filter((r) => r.hours <= maxHistoryDays * HOUR_MS);
+  const selected = availableRanges.find((r) => r.key === range) ?? availableRanges[0];
   const windowMs = selected.hours * HOUR_MS;
   const covered = initialCovers(initialChecks, windowMs);
   const cached = fetchedByRange[range];
@@ -156,7 +159,7 @@ export function UptimeHistoryPanel({
             onChange={(e) => setRange(e.target.value as RangeKey)}
             className="rounded-lg border border-outline-variant/30 bg-background px-3 py-2 text-sm text-on-surface focus:border-primary focus:ring-primary"
           >
-            {RANGES.map((r) => (
+            {availableRanges.map((r) => (
               <option key={r.key} value={r.key}>
                 {r.label}
               </option>

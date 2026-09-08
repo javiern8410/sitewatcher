@@ -37,6 +37,7 @@ export interface SiteWithStats extends Site {
 export interface DashboardData {
   site: Site;
   checks: Check[];
+  historyDays: number;
   stats: {
     uptime: number;
     avgResponseMs: number;

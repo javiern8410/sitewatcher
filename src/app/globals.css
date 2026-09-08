@@ -46,6 +46,8 @@
   --color-outline-variant: var(--outline-variant);
   --color-error-container: var(--error-container);
   --color-on-error-container: var(--on-error-container);
+  --color-error: var(--error);
+  --color-on-error: var(--on-error);
   --color-inverse-surface: var(--inverse-surface);
   --color-inverse-on-surface: var(--inverse-on-surface);
   --color-inverse-primary: var(--inverse-primary);
@@ -159,6 +161,8 @@
   --outline-variant: #bacac5;
   --error-container: #ffdad6;
   --on-error-container: #93000a;
+  --error: #ba1a1a;
+  --on-error: #ffffff;
   --inverse-surface: #2d3133;
   --inverse-on-surface: #eff1f3;
   --inverse-primary: #3cddc7;
@@ -235,6 +239,8 @@
   --outline-variant: #3c4a46;
   --error-container: #754140;
   --on-error-container: #ffdad6;
+  --error: #ffb4ab;
+  --on-error: #690005;
   --inverse-surface: #e2e5e6;
   --inverse-on-surface: #2d3133;
   --inverse-primary: #006b5f;

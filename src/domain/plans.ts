@@ -85,3 +85,11 @@ export function getLimitsForPlan(plan: PlanTier | null): PlanLimits {
   if (!plan) return GUEST_PLAN;
   return PLAN_LIMITS[plan] ?? PLAN_LIMITS.free;
 }
+
+export function minIntervalForPlan(plan: PlanTier | null): number {
+  return getLimitsForPlan(plan).checkIntervalMinutes;
+}
+
+export function historyDaysForPlan(plan: PlanTier | null): number {
+  return getLimitsForPlan(plan).historyDays;
+}

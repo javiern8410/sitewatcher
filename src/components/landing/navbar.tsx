@@ -22,24 +22,24 @@ export function Navbar({ hideActions }: NavbarProps) {
         {!hideActions && (
           <>
             <nav className="hidden items-center gap-2 md:flex">
-              <a
-                href="#features"
+              <Link
+                href="/#features"
                 className="rounded-lg bg-primary-container px-3 py-2 text-sm font-bold text-on-primary-container transition-colors hover:bg-primary-container/70"
               >
                 Funciones
-              </a>
-              <a
-                href="#comunidad"
+              </Link>
+              <Link
+                href="/#comunidad"
                 className="px-3 py-2 text-sm font-medium text-on-surface-variant transition-colors hover:text-on-surface"
               >
                 Comunidad
-              </a>
-              <a
-                href="#planes"
+              </Link>
+              <Link
+                href="/#planes"
                 className="px-3 py-2 text-sm font-medium text-on-surface-variant transition-colors hover:text-on-surface"
               >
                 Precios
-              </a>
+              </Link>
             </nav>
 
             <div className="flex items-center gap-4">
@@ -62,12 +62,12 @@ export function Navbar({ hideActions }: NavbarProps) {
                     Iniciar sesión
                   </button>
                 </SignInButton>
-                <a
-                  href="#empieza"
+                <Link
+                  href="/#empieza"
                   className="bg-primary px-4 py-2 text-sm font-medium text-on-primary transition-opacity hover:opacity-90 rounded-lg"
                 >
                   Empezar
-                </a>
+                </Link>
               </Show>
             </div>
           </>

@@ -1,16 +1,25 @@
 import Link from "next/link";
+import { auth } from "@clerk/nextjs/server";
 import { DashboardShell } from "@/components/dashboard/shell";
 import { MaterialIcon } from "@/components/dashboard/material-icon";
 import { AddSiteForm } from "@/components/landing/add-site-form";
 import { getDashboardUser } from "@/components/dashboard/get-user";
+import { getUserByClerkId } from "@/application/user-service";
+import { minIntervalForPlan, type PlanTier } from "@/domain/plans";
 
 export const dynamic = "force-dynamic";
 
 export default async function NewMonitorPage() {
-  const user = await getDashboardUser();
+  const { userId } = await auth();
+  const [dashUser, dbUser] = await Promise.all([
+    getDashboardUser(),
+    userId ? getUserByClerkId(userId) : null,
+  ]);
+
+  const minInterval = minIntervalForPlan(dbUser ? (dbUser.plan as PlanTier) : null);
 
   return (
-    <DashboardShell user={user} active="dashboard" title="Site Monitor">
+    <DashboardShell user={dashUser} active="dashboard" title="Site Monitor">
       <div className="mx-auto w-full max-w-[1440px]">
         {/* Contextual back */}
         <header className="z-10 flex items-center justify-between py-4">
@@ -41,7 +50,7 @@ export default async function NewMonitorPage() {
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
           <div className="lg:col-span-7">
             <div className="glass-panel rounded-xl p-6 lg:p-8">
-              <AddSiteForm isAuthenticated={true} />
+              <AddSiteForm isAuthenticated={true} minInterval={minInterval} />
             </div>
           </div>
 
