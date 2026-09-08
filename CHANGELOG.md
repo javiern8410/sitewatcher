@@ -6,6 +6,16 @@ Formato: últimos cambios primero. Cada entrada agrupa los commits relacionados 
 
 ---
 
+## Confirmación al eliminar cuenta — ✅ aplicado
+
+**Commit:** `0fd7c85`
+
+- El botón "Eliminar cuenta" abre un modal de confirmación.
+- Para desactivar el botón destructivo hay que escribir el email del usuario (o `ELIMINAR` si no hay email) en el input; sin coincidencia exacta el botón queda deshabilitado.
+- Prima la robustez sobre la comodidad: una acción irreversible requiere una doble confirmación explícita.
+
+---
+
 ## Enforce de límites por plan (#4) — ✅ aplicado
 
 **Commits:** `b81c7ad`, `05f7ad7`
