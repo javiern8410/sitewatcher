@@ -154,7 +154,7 @@ export default function SiteDashboard({
                     </td>
                   </tr>
                 ) : (
-                  checks.slice(0, 20).map((check) => (
+                  checks.slice(0, 10).map((check) => (
                     <tr
                       key={check.id}
                       className="transition-colors hover:bg-surface-container/30"
