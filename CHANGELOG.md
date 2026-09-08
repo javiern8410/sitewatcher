@@ -6,6 +6,15 @@ Formato: últimos cambios primero. Cada entrada agrupa los commits relacionados 
 
 ---
 
+## Fix: tokens de color `error`/`on-error` faltantes — ✅ aplicado
+
+- **Causa raíz**: el tema Material definía `--error-container`/`--on-error-container` pero **no** `--error`/`--on-error`, por lo que clases como `bg-error`, `text-error`, `text-on-error`, `border-error` no generaban ningún estilo (Tailwind las descartaba en silencio). El botón de eliminar parecía "igual que antes" precisamente por esto.
+- Se añaden `--color-error` y `--color-on-error` al `@theme` y los valores `--error`/`--on-error` para claro (`#ba1a1a`/`#ffffff`) y oscuro (`#ffb4ab`/`#690005`) en `globals.css`.
+- Efecto colateral positivo: todos los usos de `error`/`on-error` de la app (badge del marcador de notificaciones, textos de error de paneles, estado caído, modal de confirmación, etc.) ahora se renderizan en rojo correctamente.
+- El botón "Eliminar cuenta" se muestra en rojo sólido con icono de papelera para señalizar la acción destructiva.
+
+---
+
 ## Settings: botón de eliminar cuenta en rojo sólido — ✅ aplicado
 
 - El botón "Eliminar cuenta" de la zona de peligro pasa de estar perfilado (outline) a rojo sólido para señalizar mejor la acción destructiva, igualando el estilo del botón del modal de confirmación.

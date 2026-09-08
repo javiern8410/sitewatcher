@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { useClerk } from "@clerk/nextjs";
 import { DashboardShell } from "./shell";
+import { MaterialIcon } from "./material-icon";
 import {
   Dialog,
   DialogContent,
@@ -255,8 +256,9 @@ export function SettingsDashboard({ user, settings }: SettingsDashboardProps) {
               setConfirmText("");
               setConfirmOpen(true);
             }}
-            className="rounded-xl bg-error px-6 py-2.5 text-sm font-semibold text-on-error transition-colors hover:bg-error/90"
+            className="flex items-center gap-2 rounded-xl bg-error px-6 py-2.5 text-sm font-semibold text-on-error transition-colors hover:bg-error/90"
           >
+            <MaterialIcon name="delete" className="text-[18px]" filled />
             Eliminar cuenta
           </button>
         </section>
