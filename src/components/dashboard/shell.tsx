@@ -3,6 +3,8 @@ import type { User } from "@clerk/nextjs/server";
 import { Show, UserButton } from "@clerk/nextjs";
 import { MaterialIcon } from "./material-icon";
 import { cn } from "@/lib/utils";
+import { MonitorSearch } from "./monitor-search";
+import { NotificationBell } from "./notification-bell";
 
 interface DashboardShellProps {
   user: User | null;
@@ -68,24 +70,20 @@ export function DashboardShell({
 
         {/* Footer / Utility */}
         <div className="mt-auto flex flex-col gap-4 border-t border-black/5 pt-6">
-          <button className="flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-on-primary shadow-sm transition-colors hover:bg-on-primary-container">
+          <Link
+            href="/dashboard/plans"
+            className="flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-on-primary shadow-sm transition-colors hover:bg-on-primary-container"
+          >
             <MaterialIcon name="upgrade" className="text-[18px]" />
             Upgrade Plan
-          </button>
+          </Link>
           <div className="flex flex-col gap-1">
             <Link
-              href="/dashboard"
+              href="/dashboard/settings"
               className="flex items-center gap-3 rounded-lg px-4 py-2 text-on-surface-variant opacity-70 transition-colors duration-300 hover:bg-primary/10 hover:text-primary"
             >
               <MaterialIcon name="settings" />
               <span className="text-sm font-medium">Settings</span>
-            </Link>
-            <Link
-              href="/dashboard"
-              className="flex items-center gap-3 rounded-lg px-4 py-2 text-on-surface-variant opacity-70 transition-colors duration-300 hover:bg-primary/10 hover:text-primary"
-            >
-              <MaterialIcon name="help_outline" />
-              <span className="text-sm font-medium">Support</span>
             </Link>
           </div>
           <Show when="signed-in">
@@ -125,28 +123,16 @@ export function DashboardShell({
             </nav>
           </div>
           <div className="flex items-center gap-4">
-            <div className="relative focus-within:ring-1 focus-within:ring-primary-container">
-              <MaterialIcon
-                name="search"
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-[20px] text-outline"
-              />
-              <input
-                className="w-64 rounded-full border-none bg-surface-container-low py-2 pl-10 pr-4 text-sm text-on-surface focus:ring-0"
-                placeholder="Buscar monitores..."
-                type="text"
-              />
-            </div>
+            <MonitorSearch />
             <div className="mx-2 h-6 w-[1px] bg-outline-variant/30"></div>
-            <button className="relative rounded-full p-2 text-on-surface-variant transition-colors hover:bg-primary/5 hover:text-primary">
-              <MaterialIcon name="notifications" />
-              <span className="absolute right-2 top-2 h-2 w-2 rounded-full border border-surface bg-error"></span>
-            </button>
-            <button className="rounded-full p-2 text-on-surface-variant transition-colors hover:bg-primary/5 hover:text-primary">
+            <NotificationBell />
+            <Link
+              href="/dashboard/settings"
+              className="rounded-full p-2 text-on-surface-variant transition-colors hover:bg-primary/5 hover:text-primary"
+              aria-label="Ajustes"
+            >
               <MaterialIcon name="settings" />
-            </button>
-            <button className="ml-2 rounded-lg bg-primary/10 px-4 py-2 text-sm font-medium font-semibold text-primary transition-colors hover:bg-primary/20">
-              Check Status
-            </button>
+            </Link>
           </div>
         </header>
 

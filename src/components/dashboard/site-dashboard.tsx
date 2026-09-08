@@ -5,6 +5,7 @@ import SiteInsights from "./site-insights";
 import SitePreview from "./site-preview";
 import { UptimeHistoryPanel } from "./uptime-history-panel";
 import { SiteActions } from "./site-actions";
+import { ViewLogsButton } from "./view-logs-button";
 import type { DashboardData, Audit, SslInfo } from "@/domain/types";
 import { formatMs, timeAgo } from "@/domain/utils";
 
@@ -197,9 +198,7 @@ export default function SiteDashboard({
             </table>
           </div>
           <div className="border-t border-outline-variant/20 p-4 text-center">
-            <button className="text-xs text-primary hover:text-primary-fixed">
-              Ver todos los logs
-            </button>
+            <ViewLogsButton siteId={site.id} />
           </div>
         </div>
       </div>

@@ -3,6 +3,8 @@ import { Webhook } from "svix";
 import { headers } from "next/headers";
 import type { WebhookEvent } from "@clerk/nextjs/server";
 import { getOrCreateUser, deleteUserByClerkId } from "@/application/user-service";
+import { ensureUserSettings } from "@/application/user-settings-service";
+import { createWelcomeNotifications } from "@/application/notifications-service";
 
 export const runtime = "nodejs";
 
@@ -45,7 +47,11 @@ export async function POST(request: Request) {
           evt.data.email_addresses?.[0]?.email_address ??
           evt.data.primary_email_address_id ??
           "";
-        await getOrCreateUser(id, email);
+        const user = await getOrCreateUser(id, email);
+        await ensureUserSettings(user.id);
+        if (evt.type === "user.created") {
+          await createWelcomeNotifications(user.id);
+        }
         break;
       }
       case "user.deleted": {

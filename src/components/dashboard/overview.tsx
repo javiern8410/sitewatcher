@@ -10,6 +10,7 @@ interface DashboardOverviewProps {
   user: User | null;
   sites: SiteWithStats[];
   checks: Check[];
+  query?: string;
 }
 
 const ICONS = ["language", "database", "image", "dns", "cloud", "hub"];
@@ -18,6 +19,7 @@ export async function DashboardOverview({
   user,
   sites,
   checks,
+  query,
 }: DashboardOverviewProps) {
   const activeSites = sites.filter((s) => s.uptime >= 0);
   const avgUptime =
@@ -42,10 +44,16 @@ export async function DashboardOverview({
               Global Overview
             </h2>
             <p className="text-base text-on-surface-variant">
-              Monitoreando {sites.length} endpoint
-              {sites.length !== 1 ? "s" : ""}.{" "}
-              {sites.length > 0 ? "Algunos sistemas operativos hay datos." : "Sin sitios aún."}
+              {query?.trim()
+                ? `Resultados para "${query.trim()}" (${sites.length}). `
+                : `Monitoreando ${sites.length} endpoint${sites.length !== 1 ? "s" : ""}. `}
+              {sites.length > 0 ? (query?.trim() ? "" : "Algunos sistemas operativos hay datos.") : query?.trim() ? "Sin coincidencias." : "Sin sitios aún."}
             </p>
+            {query?.trim() && sites.length === 0 && (
+              <Link href="/dashboard" className="mt-1 inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
+                Limpiar búsqueda
+              </Link>
+            )}
           </div>
           <div className="hidden shrink-0 sm:block">
             <span className="flex items-center gap-1 rounded-full bg-primary-container/20 px-3 py-1 text-xs font-semibold text-on-primary-container">
@@ -62,9 +70,6 @@ export async function DashboardOverview({
             <div className="ambient-glow -left-20 -top-20"></div>
             <div className="relative z-10 flex items-start justify-between">
               <h3 className="text-2xl font-semibold text-on-surface">Global Score</h3>
-              <button className="text-outline transition-colors hover:text-primary">
-                <MaterialIcon name="more_vert" />
-              </button>
             </div>
             <div className="relative z-10 mt-4 flex flex-1 flex-col items-center justify-center">
               <div className="relative flex h-48 w-48 items-center justify-center">
