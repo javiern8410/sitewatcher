@@ -8,8 +8,8 @@ Planes (pago simulado `/dashboard/plans`), ajustes globales (`/dashboard/setting
 ## Pendientes por prioridad
 
 1. **Alertas por email (Pro/Premium)** — `user_settings.email_alerts` se guarda pero no hay proveedor de correo (Resend/nodemailer/SMTP). Pendiente: integrar un proveedor y enviar al cambiar de estado solo si el plan lo permite y `email_alerts=true`.
-2. **Alertas por webhook (Premium)** — `user_settings.webhook_url` se guarda pero nunca se invoca. — **en implementación**
-3. **Notificaciones in-app tipo `alert`** — el sistema solo crea broadcasts de bienvenida; las caídas/lentitud/recuperación no generan notificaciones al usuario. — **en implementación**
+2. **Alertas por webhook (Premium)** — ✅ completado — `notifyStateChange` en `alert-service.ts` hace POST al `webhook_url` (timeout 5 s) con payload de la transición solo si el plan lo permite (`hasWebhookAlerts`) y hay URL configurada.
+3. **Notificaciones in-app tipo `alert`** — ✅ completado — `notifyStateChange` crea notificación `kind:alert` con título `<site> caído/lento/recuperado`, body con detalle del check y enlace a `/dashboard/{id}`. `monitor-service` la invoca tras cada check comparando el check previo con el actual.
 4. **Enforce de límites por plan**:
    - `checkIntervalMinutes` — `api/sites/[uuid]` permite 1–60 min a cualquier plan. → limitar el mínimo según el plan (Free/Pro 5, Premium 1).
    - `historyDays` — `api/checks/[uuid]` permite hasta 90 días y `getDashboardData` usa 30 fijo. → respetar `historyDays` del plan.
