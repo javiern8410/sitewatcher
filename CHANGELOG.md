@@ -1,0 +1,129 @@
+# Registro de cambios y decisiones
+
+Historial de cambios aplicados al proyecto y decisiones de diseño tomadas. Se actualiza a medida que avanza el trabajo. La lista de pendientes vive en [ROADMAP.md](./ROADMAP.md).
+
+Formato: últimos cambios primero. Cada entrada agrupa los commits relacionados y la motivación.
+
+---
+
+## Enforce de límites por plan (#4) — ✅ aplicado
+
+**Commits:** `b81c7ad`, `05f7ad7`
+
+- `checkIntervalMinutes` se clampa al mínimo del plan en `createSite` (Free/Pro 5, Premium 1, invitado 5). El PATCH `api/sites/[uuid]` devuelve 400 si el valor es menor al mínimo; el POST `api/sites` valida 1–60 y deja el clamp al servicio.
+- Sliders del dashboard (`sites-manager`, `add-site-form`) reciben el mínimo del plan como prop y lo usan como `min` del range.
+- `historyDays` del plan del dueño fija:
+  - la ventana de `getDashboardData` (antes fija a 30 días);
+  - el tope de horas en `api/checks/[uuid]` (clamp de `hours` al máximo del plan);
+  - la ventana por defecto de `getAlertsByUser` y de la página `/dashboard/alerts` (antes 30 días);
+  - las opciones de rango visibles en `UptimeHistoryPanel` (`maxHistoryDays`) y el rango del modal de logs (`ViewLogsButton`).
+- Nuevos helpers de dominio: `minIntervalForPlan`, `historyDaysForPlan`; nuevo `getUserById` en user-service. `DashboardData` ahora expone `historyDays`.
+
+**Decisión:** la validación de formato (número, 1–60) vive en las rutas; el mínimo por plan se aplica de forma central en el servicio/capa de dominio para que ninguna ruta pueda saltárselo.
+
+---
+
+## Alertas de cambio de estado — webhook (Premium) y notificaciones in-app (#2 #3) — ✅ aplicado
+
+**Commits:** `82b727d`, `35284e2`
+
+- Nuevo `src/application/alert-service.ts`:
+  - `classifyTransition(previous, current)` detecta solo transiciones reales (`up`/`down`/`slow`): no alerta si el estado se mantiene entre checks consecutivos.
+  - `notifyStateChange` crea siempre una notificación `kind:"alert"` (título `<site> caído/lento/recuperado`, body con detalle del check, enlace a `/dashboard/{id}`) y, solo si el plan tiene `hasWebhookAlerts` y hay `webhook_url` configurado, hace `POST` al webhook con timeout de 5 s.
+  - El payload incluye `event`, `site`, `status`, `statusCode`, `responseMs`, `error`, `previousStatus` y `checkedAt`, con `User-Agent: SiteWatcherBot/1.0`.
+- `monitor-service` invoca `notifyStateChange` tras cada check (en `runChecks` y `checkSiteById`), comparando el check previo con el actual.
+- Fallo del webhook se loguea con `logExternalError`/`logExternalWarning` y **no** rompe el check.
+
+**Decisión:** una sola función `notifyStateChange` cubre ambos canales (#2 y #3). La notificación in-app es universal; el webhook es exclusivo de Premium y solo dispara si hay URL configurada. Un webhook que falla (timeout/red) se ignora.
+
+---
+
+## Dashboard: planes, ajustes, notificaciones, búsqueda y logs (última tanda) — ✅ aplicado
+
+**Commits:** `cb90115`, `7a21688`, `f278e99`
+
+- Páginas nuevas: `/dashboard/plans` (cambio de plan simulado escribiendo `users.plan`), `/dashboard/settings` (timezone, locale, theme, email alerts, webhook URL, borrado de cuenta), `/dashboard/notifications` (campana con contador de no leídas) + APIs `/api/me/*`.
+- Búsqueda de monitores server-side vía `?q=` en `/dashboard`.
+- Modal "Ver todos los logs" en el panel de logs (`GET /api/checks/[uuid]?hours=2160`, export CSV incluido).
+- Plan de pago **simulado**: no hay Stripe; "comprar" actualiza el valor `plan` del usuario en Neon.
+- Fix de serialización: `getDashboardUser()` devuelve `DashboardUser` plano (id, name, firstName, email, imageUrl) en vez de la clase Clerk `User`; todos los client components usan este tipo.
+- Borrado de cuenta: `deleteUserByClerkId` también elimina el usuario en Clerk (`client.users.deleteUser`) y el frontend revoca la sesión con `clerk.signOut()`. `getOrCreateUserSettings` recrea el usuario desde Clerk si faltara.
+
+**Decisión:** nunca pasar la clase `User` de Clerk a componentes client; serializar siempre a objeto plano para evitar errores de runtime/Server Component.
+
+---
+
+## Landing: rediseño y contenido para usuarios logueados — ✅ aplicado
+
+**Commits:** `eb44851`, `52c72ec`, `47e4208`
+
+- Secciones de marketing (hero, métricas, telemetría, planes, CTA) visibles también para usuarios logueados.
+- Relleno del resumen del dashboard como gancho de "comunidad".
+- Búsqueda con scroll suave y logo enlazado a la home.
+- Rediseño completo siguiendo el diseño Stitch.
+
+---
+
+## Monitoreo y cron — ✅ aplicado
+
+**Commits:** `a2f268c`, `6f033cf`, `73627fa`, `a000b02`, `00f16d4`, `cd9155d`
+
+- Se eliminó el scheduler embebido y Vercel crons: el plan Hobby solo permite crons diarios. El monitoreo corre vía **cron-job.org** haciendo `GET /api/cron/check` (protegido con `CRON_SECRET` bearer). Job de producción: `8378210` (5 min).
+- Chequeo **on-demand**: al visitar `/dashboard/{uuid}` o `/public/{uuid}` se ejecuta `checkSiteById` solo para ese sitio si es su momento; el cron mantiene el batch en `runChecks`.
+- Cron de insights `/api/cron/audit` (cada 6h, job `8378526`): SSL + preview + auditorías Lighthouse en lote (máx. 3 por ejecución).
+- Logs con respuestas reales de servicios externos (probe, audit, preview, tls) mediante `logExternalError`/`logExternalWarning`.
+- `.npmrc` con `legacy-peer-deps` para resolver el conflicto de `date-fns` entre `@base-ui/react` y `@tremor/react`.
+
+**Decisión:** ningún check del batch debe colgar el cron; tiempo de espera de red siempre acotado (`AbortController`). Los fallos de servicios externos no rompen el flujo, solo se registran.
+
+---
+
+## Insights: Lighthouse, SSL y vista previa OpenGraph — ✅ aplicado
+
+**Commits:** `88dd6bf`, `386fae4`, `17c8d71`, `2b59085`
+
+- Auditoría **Lighthouse / Core Web Vitals** vía PageSpeed Insights API: LCP, CLS, INP, TBT + scores (Performance, Accesibilidad, Buenas prácticas, SEO). Botón "Run Audit" a demanda y lote desde el cron; mensajes de error amigables según causa (cuota, red, servidor).
+- Verificación **SSL** nativa con TLS: emisor, validez, días para caducar y barra de riesgo; botón "Check SSL".
+- **Vista previa OpenGraph**: miniatura `og:image` + título/descripción/favicon extraídos del HTML; tarjeta compacta estilo "Vercel deployments"; botón "Actualizar".
+- `PAGESPEED_API_KEY` opcional para subir cuota.
+
+---
+
+## Historial de uptime — ✅ aplicado
+
+**Commits:** `01c7a7f`, `be95e8e`, `0877f20`, `c94693b`
+
+- Selector de rango 24h / 7 / 30 / 90 días con fetch por ventana y caché por rango en el cliente.
+- Barras pilares con ventana mínima de 24 h, agregación adaptativa (hora/día) y ajuste al rango real de datos.
+- Botones **Re-check** y **Export CSV** funcionales.
+
+---
+
+## Fundamentos del proyecto
+
+**Commits:** `bb7e5c1`, `bcceaea`, `c06b94e`, `022f86c`, `cc9845c`
+
+- Implementación inicial: dashboard de monitorización con Next.js 16 (App Router), Neon Postgres + Drizzle ORM, Clerk (OAuth Google), Tailwind + shadcn/ui y Tremor.
+- Dashboard funcional con lista de sitios y CRUD.
+- Los sitios de usuarios registrados son privados (`isPublic: !userId`); los de invitados públicos en `/public/{uuid}` con caducidad de 24 h.
+- Formulario público: mínimo 5 min de chequeo, canales de notificación desactivadas y upsell a registro/planes.
+
+---
+
+## Migración de la base de datos
+
+**Decisión:** al no existir tabla `__drizzle_migrations` en Neon, **no** usar `drizzle-kit migrate`; aplicar cambios con `drizzle-kit push` (cubre generate + apply en dev).
+
+---
+
+## Decisiones de arquitectura (resumen)
+
+- **Clean Architecture**: `domain` (reglas de negocio), `application` (casos de uso), `infrastructure` (adaptadores: DB, logging), `components` y `app` (Next.js).
+- **Pago simulado**: no hay pasarela real; el plan se guarda en `users.plan`. Los flags `hasEmailAlerts`, `hasWebhookAlerts`, `hasStatusPage`, etc. se evalúan desde `domain/plans.ts`.
+- **Un solo servicio de alertas** (`notifyStateChange`) para webhook e in-app; la detección exige transición de estado (nada de alertas por cada check del mismo estado).
+- **Monitoreo dirigido por cron externo** (cron-job.org) + on-demand al visitar el sitio; no hay scheduler embebido.
+- **Robustez ante servicios externos**: timeouts cortos y fallos logueados, nunca propagados al chequeo.
+- **Enforcement de límites centralizado**: helpers de dominio (`minIntervalForPlan`, `historyDaysForPlan`) y clamp en el servicio; las rutas solo validan formato (devuelven 400).
+- **Serialización de usuario**: `getDashboardUser()` siempre devuelve un objeto plano; nunca la clase `User` de Clerk a componentes client.
+- **Workflow**: rama `develop`, commits por feature con mensaje breve descriptivo, roadmap persistido en el repo. Lint/build no bloqueados por el warning preexistente de fuentes en `layout.tsx`.
+- **Verificación**: además de `tsc`, `eslint` y `next build`, se ejecutan smoke tests ad-hoc contra Neon vía `npx tsx` (datos de prueba limpios tras cada corrida).
