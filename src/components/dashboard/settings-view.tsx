@@ -5,6 +5,12 @@ import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { useClerk } from "@clerk/nextjs";
 import { DashboardShell } from "./shell";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import type { UserSettings } from "@/application/user-settings-service";
 import type { DashboardUser } from "./get-user";
 
@@ -26,7 +32,12 @@ export function SettingsDashboard({ user, settings }: SettingsDashboardProps) {
   });
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [confirmText, setConfirmText] = useState("");
+
+  const requiredConfirmText = (user?.email ?? "ELIMINAR");
+  const canConfirmDelete =
+    confirmText.trim().toLowerCase() === requiredConfirmText.toLowerCase();
 
   async function saveSettings() {
     setSaving(true);
@@ -65,7 +76,8 @@ export function SettingsDashboard({ user, settings }: SettingsDashboardProps) {
       toast.error("Error de conexión");
     } finally {
       setDeleting(false);
-      setConfirmDelete(false);
+      setConfirmOpen(false);
+      setConfirmText("");
     }
   }
 
@@ -238,32 +250,62 @@ export function SettingsDashboard({ user, settings }: SettingsDashboardProps) {
             Eliminar tu cuenta borrará todos tus sitios, chequeos y datos de
             forma permanente. Esta acción no se puede deshacer.
           </p>
-          {!confirmDelete ? (
-            <button
-              onClick={() => setConfirmDelete(true)}
-              className="rounded-xl border border-error/40 px-6 py-2.5 text-sm font-semibold text-error transition-colors hover:bg-error/10"
-            >
-              Eliminar cuenta
-            </button>
-          ) : (
-            <div className="flex items-center gap-3">
-              <button
-                onClick={deleteAccount}
-                disabled={deleting}
-                className="rounded-xl bg-error px-6 py-2.5 text-sm font-semibold text-on-error transition-colors hover:bg-error/90 disabled:opacity-60"
-              >
-                {deleting ? "Eliminando..." : "Confirmar eliminación"}
-              </button>
-              <button
-                onClick={() => setConfirmDelete(false)}
-                className="rounded-xl border border-outline-variant/40 px-6 py-2.5 text-sm font-medium text-on-surface transition-colors hover:bg-surface-container"
-              >
-                Cancelar
-              </button>
-            </div>
-          )}
+          <button
+            onClick={() => {
+              setConfirmText("");
+              setConfirmOpen(true);
+            }}
+            className="rounded-xl border border-error/40 px-6 py-2.5 text-sm font-semibold text-error transition-colors hover:bg-error/10"
+          >
+            Eliminar cuenta
+          </button>
         </section>
       </div>
+
+      <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>¿Eliminar tu cuenta?</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-on-surface-variant">
+            Se borrarán de forma permanente tus sitios, chequeos, ajustes y
+            notificaciones. Esta acción no se puede deshacer.
+          </p>
+          <div>
+            <label className="mb-1 block text-sm font-medium text-on-surface-variant">
+              Escribe{" "}
+              <span className="font-semibold text-on-surface">
+                {user?.email ?? "ELIMINAR"}
+              </span>{" "}
+              para confirmar
+            </label>
+            <input
+              type="text"
+              value={confirmText}
+              onChange={(e) => setConfirmText(e.target.value)}
+              disabled={deleting}
+              placeholder={requiredConfirmText}
+              className="w-full rounded-lg border border-outline-variant/30 bg-background px-3 py-2 text-sm text-on-surface placeholder:text-outline focus:border-error focus:outline-none focus:ring-1 focus:ring-error"
+            />
+          </div>
+          <div className="flex justify-end gap-3">
+            <button
+              onClick={() => setConfirmOpen(false)}
+              disabled={deleting}
+              className="rounded-xl border border-outline-variant/40 px-6 py-2.5 text-sm font-medium text-on-surface transition-colors hover:bg-surface-container"
+            >
+              Cancelar
+            </button>
+            <button
+              onClick={deleteAccount}
+              disabled={deleting || !canConfirmDelete}
+              className="rounded-xl bg-error px-6 py-2.5 text-sm font-semibold text-on-error transition-colors hover:bg-error/90 disabled:opacity-50"
+            >
+              {deleting ? "Eliminando..." : "Eliminar definitivamente"}
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </DashboardShell>
   );
 }
