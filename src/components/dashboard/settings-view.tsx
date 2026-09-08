@@ -255,7 +255,7 @@ export function SettingsDashboard({ user, settings }: SettingsDashboardProps) {
               setConfirmText("");
               setConfirmOpen(true);
             }}
-            className="rounded-xl border border-error/40 px-6 py-2.5 text-sm font-semibold text-error transition-colors hover:bg-error/10"
+            className="rounded-xl bg-error px-6 py-2.5 text-sm font-semibold text-on-error transition-colors hover:bg-error/90"
           >
             Eliminar cuenta
           </button>

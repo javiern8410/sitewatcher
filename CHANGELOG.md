@@ -6,6 +6,20 @@ Formato: últimos cambios primero. Cada entrada agrupa los commits relacionados 
 
 ---
 
+## Settings: botón de eliminar cuenta en rojo sólido — ✅ aplicado
+
+- El botón "Eliminar cuenta" de la zona de peligro pasa de estar perfilado (outline) a rojo sólido para señalizar mejor la acción destructiva, igualando el estilo del botón del modal de confirmación.
+
+---
+
+## Navbar: enlaces de sección utilizables desde cualquier página — ✅ aplicado
+
+- Los enlaces del navbar (`Funciones`, `Comunidad`, `Precios` y `Empezar`) usaban anclas `#seccion`, que solo existen en la home; desde otras páginas (`/public/[uuid]`) no llevaban a ninguna parte.
+- Ahora usan `Link href="/#seccion"`: desde la home hacen scroll suave a la sección y desde cualquier otra página navegan a la home y posicionan en la sección.
+- Las secciones de la home ya tenían `scroll-mt-24`, que compensa la altura del header fijo.
+
+---
+
 ## Gráfico Response Time Trends — ✅ aplicado
 
 - Nuevo componente cliente `src/components/dashboard/response-trend-chart.tsx` que sustituye al sparkline SVG manual (`TrendChart`) y al selector inactivo del panel.
