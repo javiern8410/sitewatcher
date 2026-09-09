@@ -6,6 +6,19 @@ Formato: últimos cambios primero. Cada entrada agrupa los commits relacionados 
 
 ---
 
+## Rendimiento: home estática y datos de comunidad en cliente — ✅ aplicado
+
+- La landing `/` se sirve **estática** (`force-static`) desde el CDN. Antes era `force-dynamic` y en cada visita anónima ejecutaba `auth()` + `getPublicSites()` (con N+1) + `getRecentPublicChecks()` contra Neon; con la BD fría (auto-pause de Neon) el TTFB disparaba FCP/LCP a ~23 s en PageSpeed Insights.
+- Las secciones de comunidad (métricas, telemetría en vivo y monitores públicos) pasan a un cliente `CommunityFeed` que trae los datos de `/api/public/feed` tras la hidratación, con skeletons de altura fija (sin CLS).
+- Nuevo endpoint `GET /api/public/feed` (con `Cache-Control: public, s-maxage=60`). `getPublicSites` y `getRecentPublicChecks` se cachean en el servidor 60 s (`withTtlCache` en `site-service.ts`), de modo que el feed repetido no vuelve a golpear Neon.
+- `LandingDashboardSummary` pasa a cliente: solo se monta si hay sesión (`useUser`) y trae los sitios por `GET /api/sites`; la métrica de alertas se deriva de `lastCheck` de cada sitio ("Alertas activas").
+- El navbar deja de usar `<Show>` de Clerk, que en App Router es un **server component que llama a `auth()`** (y en Clerk v7 los antiguos `SignedIn`/`SignedOut` fueron eliminados). Las acciones de sesión se mueven a `NavActions` (cliente con `useAuth`), lo que permite prerenderizar `/` sin request.
+- Material Symbols se carga **sin bloquear el render**: se inyecta tras la hidratación (`MaterialSymbolsLoader`, `display=block`) en lugar de un `<link>` render-blocking en `<head>`.
+
+**Decisión:** en una landing los FCP/LCP los manda el TTFB si hay Server Components con BD de por medio. Para anónimos no hace falta estado del servidor: página estática y todo lo volátil se mueve al cliente con caché y TTL. Trade-off: los usuarios logueados ven ahora también la telemetría/la comunidad (antes solo la veían los anónimos), y las acciones del navbar aparecen tras la hidratación (parpadeo de sesión mínimo en la home estática).
+
+---
+
 ## Dashboard: reducir carga de BD en el panel de logs — ✅ aplicado
 
 - `getDashboardData` calcula ahora las estadísticas del panel (uptime, ok/warning/critical y promedio de respuesta) con **agregados SQL** (`GROUP BY status` con `count(id)`, `count(responseMs)` y `avg(responseMs)`) en vez de cargar todos los checks y procesarlos en JS.

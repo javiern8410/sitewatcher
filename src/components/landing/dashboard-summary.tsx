@@ -1,19 +1,36 @@
-import Link from "next/link";
-import { MaterialIcon } from "@/components/dashboard/material-icon";
-import type { SiteWithStats, Check } from "@/domain/types";
-import { formatUptime, formatMs } from "@/domain/utils";
+"use client";
 
-interface LandingDashboardSummaryProps {
-  sites: SiteWithStats[];
-  checks: Check[];
-}
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useUser } from "@clerk/nextjs";
+import { MaterialIcon } from "@/components/dashboard/material-icon";
+import type { SiteWithStats } from "@/domain/types";
+import { formatUptime, formatMs } from "@/domain/utils";
 
 const ICONS = ["language", "database", "image", "dns", "cloud", "hub"];
 
-export function LandingDashboardSummary({
-  sites,
-  checks,
-}: LandingDashboardSummaryProps) {
+export function LandingDashboardSummary() {
+  const { isSignedIn, isLoaded } = useUser();
+  const [sites, setSites] = useState<SiteWithStats[] | null>(null);
+
+  useEffect(() => {
+    if (!isSignedIn) return;
+    let alive = true;
+    fetch("/api/sites")
+      .then((res) => (res.ok ? (res.json() as Promise<SiteWithStats[]>) : []))
+      .then((data) => {
+        if (alive) setSites(data);
+      })
+      .catch(() => {
+        /* conserva el estado vacío si la red falla */
+      });
+    return () => {
+      alive = false;
+    };
+  }, [isSignedIn]);
+
+  if (!isLoaded || !isSignedIn || sites === null) return null;
+
   const activeSites = sites.filter((s) => s.uptime >= 0);
   const avgUptime =
     activeSites.length > 0
@@ -26,7 +43,7 @@ export function LandingDashboardSummary({
             activeSites.length
         )
       : 0;
-  const alerts = checks.filter((c) => c.status !== "ok");
+  const alerts = sites.filter((s) => s.lastCheck && s.lastCheck.status !== "ok");
 
   return (
     <section className="mx-auto w-full max-w-[1200px] px-6 lg:px-8">
@@ -101,7 +118,7 @@ export function LandingDashboardSummary({
             <StatCard
               href="/dashboard/alerts"
               icon="notifications_active"
-              label="Alertas (30 días)"
+              label="Alertas activas"
               value={String(alerts.length)}
             />
             <StatCard

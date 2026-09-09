@@ -3,6 +3,7 @@ import { ClerkProvider } from "@clerk/nextjs";
 import { Inter, Geist_Mono } from "next/font/google";
 import { Toaster } from "sonner";
 import { Analytics } from "@vercel/analytics/next";
+import { MaterialSymbolsLoader } from "@/components/dashboard/material-symbols-loader";
 import "./globals.css";
 
 const inter = Inter({
@@ -31,15 +32,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <head>
           <link rel="preconnect" href="https://fonts.googleapis.com" />
           <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-          <link
-            href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap"
-            rel="stylesheet"
-          />
         </head>
         <body className="min-h-full flex flex-col">
           {children}
           <Toaster richColors position="bottom-right" />
           <Analytics />
+          <MaterialSymbolsLoader />
         </body>
       </html>
     </ClerkProvider>
