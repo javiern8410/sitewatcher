@@ -1,46 +1,12 @@
-import { auth } from "@clerk/nextjs/server";
-import {
-  getPublicSites,
-  getSitesByUserId,
-  getRecentChecksByUser,
-  getRecentPublicChecks,
-} from "@/application/site-service";
-import { getDashboardUser } from "@/components/dashboard/get-user";
 import { Navbar } from "@/components/landing/navbar";
 import { StartForm } from "@/components/landing/start-form";
 import { LandingDashboardSummary } from "@/components/landing/dashboard-summary";
+import { CommunityFeed } from "@/components/landing/community-feed";
 import { MaterialIcon } from "@/components/dashboard/material-icon";
-import type { PublicCheckFeed } from "@/application/site-service";
-import { formatUptime, formatMs, timeAgo } from "@/domain/utils";
 
-export const dynamic = "force-dynamic";
+export const dynamic = "force-static";
 
-export default async function LandingPage() {
-  const { userId } = await auth();
-  const signedIn = Boolean(userId);
-
-  const [publicSites, recentChecks, user, sites, checks] = await Promise.all([
-    getPublicSites(),
-    getRecentPublicChecks(6),
-    signedIn ? getDashboardUser() : Promise.resolve(null),
-    signedIn && userId ? getSitesByUserId(userId) : Promise.resolve([]),
-    signedIn && userId ? getRecentChecksByUser(userId, 30) : Promise.resolve([]),
-  ]);
-
-  const activeSites = sites.filter((s) => s.uptime >= 0);
-  const avgUptime =
-    activeSites.length > 0
-      ? activeSites.reduce((sum, s) => sum + s.uptime, 0) / activeSites.length
-      : 100;
-  const alertCount = checks.filter((c) => c.status !== "ok").length;
-
-  const communityUptime =
-    publicSites.length > 0
-      ? publicSites.reduce((sum, s) => sum + s.uptime, 0) / publicSites.length
-      : 100;
-  const communityChecks = publicSites.reduce((sum, s) => sum + s.totalChecks, 0);
-  const nf = new Intl.NumberFormat("es-ES");
-
+export default function LandingPage() {
   return (
     <div className="relative flex min-h-screen flex-col overflow-x-hidden bg-surface text-on-surface">
       <Navbar />
@@ -54,58 +20,42 @@ export default async function LandingPage() {
             <div className="flex flex-col items-start text-left lg:col-span-6">
               <div className="mb-6 inline-flex items-center gap-2 rounded-full bg-primary-container/30 px-3 py-1.5 text-xs font-semibold text-on-primary-container shadow-sm backdrop-blur-md">
                 <MaterialIcon name="verified" filled className="text-[16px]" />
-                {signedIn
-                  ? "Tu monitoreo en tiempo real"
-                  : "Monitoreo inteligente de infraestructura"}
+                Monitoreo inteligente de infraestructura
               </div>
               <h1 className="mb-6 text-4xl font-bold tracking-tight text-on-surface sm:text-[48px] sm:leading-[56px]">
-                {signedIn ? (
-                  <>
-                    Hola{user?.firstName ? `, ${user.firstName}` : ""}
-                  </>
-                ) : (
-                  "Monitorea el uptime y el rendimiento de tu sitio"
-                )}
+                Monitorea el uptime y el rendimiento de tu sitio
               </h1>
               <p className="mb-8 max-w-xl text-lg leading-8 text-on-surface-variant">
-                {signedIn
-                  ? sites.length === 0
-                    ? "Aún no tienes sitios monitoreados. Agrega tu primer monitor y empieza a vigilar su disponibilidad en minutos."
-                    : `Tienes ${sites.length} sitio${sites.length !== 1 ? "s" : ""} bajo control, con un uptime promedio del ${Math.round(avgUptime)}% y ${alertCount} alerta${alertCount !== 1 ? "s" : ""} reciente${alertCount !== 1 ? "s" : ""}.`
-                  : "Detecta caídas antes que tus usuarios. Chequeos de estado frecuentes, alertas automáticas y métricas Core Web Vitals, con una vista calmada y clara."}
+                Detecta caídas antes que tus usuarios. Chequeos de estado
+                frecuentes, alertas automáticas y métricas Core Web Vitals, con
+                una vista calmada y clara.
               </p>
               <div className="flex w-full flex-wrap items-center gap-4 sm:w-auto">
                 <a
-                  href={signedIn ? "/dashboard" : "#empieza"}
+                  href="#empieza"
                   className="flex items-center gap-2 rounded-xl bg-primary px-8 py-4 text-sm font-medium text-on-primary shadow-[0_10px_30px_rgba(0,107,95,0.2)] transition-all hover:scale-[1.02] hover:bg-primary/90"
                 >
-                  <span>{signedIn ? "Ir a mi dashboard" : "Empezar a monitorear gratis"}</span>
+                  <span>Empezar a monitorear gratis</span>
                   <MaterialIcon name="arrow_forward" filled className="text-[18px]" />
                 </a>
                 <a
-                  href={signedIn ? "/dashboard/new" : "#comunidad"}
+                  href="#comunidad"
                   className="flex items-center gap-2 rounded-xl bg-surface-container px-8 py-4 text-sm font-medium text-on-surface transition-all hover:bg-surface-container-high"
                 >
-                  <MaterialIcon
-                    name={signedIn ? "add" : "play_circle"}
-                    filled={!signedIn}
-                    className="text-[18px]"
-                  />
-                  <span>{signedIn ? "Agregar monitor" : "Explorar demo en vivo"}</span>
+                  <MaterialIcon name="play_circle" filled className="text-[18px]" />
+                  <span>Explorar demo en vivo</span>
                 </a>
               </div>
-              {!signedIn && (
-                <div className="mt-10 flex items-center gap-6 text-xs text-on-surface-variant">
-                  <div className="flex items-center gap-2">
-                    <MaterialIcon name="check_circle" className="text-[18px] text-primary" />
-                    <span>Sin tarjeta de crédito</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <MaterialIcon name="check_circle" className="text-[18px] text-primary" />
-                    <span>Configuración en 2 minutos</span>
-                  </div>
+              <div className="mt-10 flex items-center gap-6 text-xs text-on-surface-variant">
+                <div className="flex items-center gap-2">
+                  <MaterialIcon name="check_circle" className="text-[18px] text-primary" />
+                  <span>Sin tarjeta de crédito</span>
                 </div>
-              )}
+                <div className="flex items-center gap-2">
+                  <MaterialIcon name="check_circle" className="text-[18px] text-primary" />
+                  <span>Configuración en 2 minutos</span>
+                </div>
+              </div>
             </div>
 
             {/* Right: preview card */}
@@ -177,26 +127,8 @@ export default async function LandingPage() {
           </div>
         </section>
 
-        {signedIn ? (
-          <LandingDashboardSummary sites={sites} checks={checks} />
-        ) : (
-          <section className="bg-surface-container-low px-6 py-12 lg:px-8">
-            <div className="mx-auto grid max-w-[1440px] grid-cols-1 gap-8 text-center md:grid-cols-3">
-              <MetricCard
-                value={`${communityUptime.toFixed(2)}%`}
-                label="Disponibilidad de la comunidad"
-              />
-              <MetricCard
-                value={nf.format(publicSites.length)}
-                label="Sitios públicos monitoreados"
-              />
-              <MetricCard
-                value={nf.format(communityChecks)}
-                label="Chequeos en las últimas 24 h"
-              />
-            </div>
-          </section>
-        )}
+<LandingDashboardSummary />
+        <CommunityFeed />
 
         {/* Features */}
         <section id="features" className="mx-auto w-full max-w-[1440px] scroll-mt-24 px-6 py-24 lg:px-8">
@@ -213,93 +145,6 @@ export default async function LandingPage() {
             {features.map((f) => (
               <FeatureCard key={f.title} {...f} />
             ))}
-          </div>
-        </section>
-
-        {/* Live telemetry */}
-        <section className="bg-surface-container-low px-6 py-20 lg:px-8">
-          <div className="mx-auto grid max-w-[1440px] grid-cols-1 items-center gap-12 lg:grid-cols-12">
-            <div className="lg:col-span-5">
-              <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-primary-container/40 px-3 py-1.5 text-xs font-semibold text-on-primary-container">
-                <MaterialIcon name="bolt" className="text-[16px]" />
-                Telemetría en vivo
-              </div>
-              <h2 className="mb-6 text-3xl font-semibold tracking-[-0.01em] text-on-surface">
-                Chequeos en tiempo real y análisis de tendencias
-              </h2>
-              <p className="mb-6 text-lg leading-8 text-on-surface-variant">
-                Mira cómo fluye la telemetría de los sitios públicos de la comunidad.
-                Nuestro motor comprueba los endpoints cada pocos minutos y deja
-                gráficos de respuesta listos al instante.
-              </p>
-              <ul className="mb-8 space-y-4 text-base text-on-surface">
-                {[
-                  "Cero configuración de código requerida",
-                  "Supervisión avanzada del handshake SSL",
-                  "Validación de códigos de estado HTTP",
-                ].map((item) => (
-                  <li key={item} className="flex items-center gap-3">
-                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary-container text-xs font-bold text-primary">
-                      <MaterialIcon name="done" className="text-[14px]" />
-                    </span>
-                    {item}
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <div className="lg:col-span-7">
-              <LiveFeed checks={recentChecks} />
-            </div>
-          </div>
-        </section>
-
-        {/* Community monitors */}
-        <section id="comunidad" className="mx-auto w-full max-w-[1440px] scroll-mt-24 px-6 py-24 lg:px-8">
-          <h2 className="text-3xl font-semibold tracking-[-0.01em] text-on-surface">
-            Sitios monitoreados en la comunidad
-          </h2>
-          <p className="mt-2 text-on-surface-variant">
-            Status pages públicas de la comunidad. Explora proyectos y el estado de sus
-            servicios, o comparte la tuya.
-          </p>
-          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {publicSites.map((site, idx) => (
-              <a
-                key={site.id}
-                href={`/public/${site.id}`}
-                className="flex cursor-pointer flex-col gap-4 rounded-xl border border-white/60 bg-surface-container-lowest p-4 shadow-sm transition-all hover:shadow-md"
-              >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-surface-container shadow-sm">
-                      <MaterialIcon
-                        name="language"
-                        className={idx % 2 === 0 ? "text-primary" : "text-secondary"}
-                      />
-                    </div>
-                    <div className="min-w-0">
-                      <h4 className="truncate text-sm font-semibold text-on-surface">
-                        {site.name ?? site.url}
-                      </h4>
-                      <span className="truncate text-xs text-outline">{site.url}</span>
-                    </div>
-                  </div>
-                  <span className="rounded bg-primary-container/40 px-2 py-1 text-xs font-semibold text-on-primary-container">
-                    {formatUptime(site.uptime)}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between text-xs text-outline">
-                  <span>RMS: {formatMs(site.avgResponseMs)}</span>
-                  <span>{site.totalChecks} chequeos</span>
-                </div>
-              </a>
-            ))}
-            {publicSites.length === 0 && (
-              <p className="col-span-full text-center text-on-surface-variant">
-                Aún no hay sitios monitoreados. ¡Sé el primero!
-              </p>
-            )}
           </div>
         </section>
 
@@ -469,19 +314,6 @@ const plans = [
   },
 ];
 
-function MetricCard({ value, label }: { value: string; label: string }) {
-  return (
-    <div className="rounded-2xl border border-white/60 bg-surface-container-lowest p-8 text-center shadow-sm">
-      <div className="mb-2 text-[48px] font-bold leading-[56px] tracking-[-0.02em] text-primary">
-        {value}
-      </div>
-      <div className="text-sm font-semibold uppercase tracking-wider text-on-surface-variant">
-        {label}
-      </div>
-    </div>
-  );
-}
-
 function FeatureCard(props: {
   icon: string;
   title: string;
@@ -506,64 +338,5 @@ function FeatureCard(props: {
         <MaterialIcon name="chevron_right" className="text-[16px]" />
       </div>
     </a>
-  );
-}
-
-function LiveFeed({ checks }: { checks: PublicCheckFeed[] }) {
-  return (
-    <div className="rounded-2xl border border-white/80 bg-surface-container-lowest p-6 shadow-xl">
-      <div className="mb-4 flex items-center justify-between border-b border-surface-container pb-4">
-        <div className="flex items-center gap-2">
-          <MaterialIcon name="rss_feed" className="text-[20px] text-primary" />
-          <span className="text-sm font-semibold text-on-surface">
-            Streaming de eventos en vivo
-          </span>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="h-2 w-2 animate-ping rounded-full bg-primary"></span>
-          <span className="text-xs text-on-surface-variant">En vivo</span>
-        </div>
-      </div>
-      <div className="space-y-3">
-        {checks.length === 0 ? (
-          <p className="rounded-xl bg-surface-container-low p-4 text-center text-sm text-on-surface-variant">
-            Aún no hay actividad reciente de los sitios públicos.
-          </p>
-        ) : (
-          checks.map((c) => {
-            const chip =
-              c.status === "ok"
-                ? "bg-primary-container/50 text-on-primary-container"
-                : c.status === "warning"
-                  ? "bg-tertiary-container/50 text-on-tertiary-container"
-                  : "bg-error-container text-on-error-container";
-            const label =
-              c.status === "ok"
-                ? "OK"
-                : c.status === "warning"
-                  ? "Lento"
-                  : "Caído";
-            const chipText = c.statusCode ? `${c.statusCode} ${label}` : label;
-            return (
-              <div
-                key={c.id}
-                className="flex items-center justify-between rounded-xl bg-surface-container-low p-3 text-sm"
-              >
-                <div className="flex min-w-0 items-center gap-3">
-                  <span className={`rounded px-2 py-0.5 text-xs font-bold ${chip}`}>
-                    {chipText}
-                  </span>
-                  <span className="truncate font-medium text-on-surface">{c.url}</span>
-                </div>
-                <div className="flex shrink-0 items-center gap-4 text-on-surface-variant">
-                  <span>{formatMs(c.responseMs)}</span>
-                  <span className="text-xs">{timeAgo(new Date(c.checkedAt))}</span>
-                </div>
-              </div>
-            );
-          })
-        )}
-      </div>
-    </div>
   );
 }

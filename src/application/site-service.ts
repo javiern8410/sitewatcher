@@ -20,6 +20,22 @@ import { getUserByClerkId, getUserById, getOrCreateUser } from "./user-service";
 
 const RECENT_CHECKS_LIMIT = 1500;
 
+const ttlCache = new Map<string, { expiresAt: number; value: unknown }>();
+
+async function withTtlCache<T>(
+  key: string,
+  ttlMs: number,
+  fn: () => Promise<T>
+): Promise<T> {
+  const hit = ttlCache.get(key);
+  if (hit && hit.expiresAt > Date.now()) return hit.value as T;
+  const value = await fn();
+  ttlCache.set(key, { expiresAt: Date.now() + ttlMs, value });
+  return value;
+}
+
+const PUBLIC_FEED_TTL_MS = 60_000;
+
 export async function createSite(
   url: string,
   name: string | null,
@@ -144,21 +160,23 @@ export async function getSitesByUserId(clerkId: string) {
   );
 }
 
-export async function getPublicSites(): Promise<SiteWithStats[]> {
-  const db = getDb();
-  const publicSites = await db
-    .select()
-    .from(sites)
-    .where(eq(sites.isPublic, true))
-    .orderBy(desc(sites.createdAt))
-    .limit(50);
+export function getPublicSites(): Promise<SiteWithStats[]> {
+  return withTtlCache("public-sites", PUBLIC_FEED_TTL_MS, async () => {
+    const db = getDb();
+    const publicSites = await db
+      .select()
+      .from(sites)
+      .where(eq(sites.isPublic, true))
+      .orderBy(desc(sites.createdAt))
+      .limit(50);
 
-  return Promise.all(
-    publicSites.map(async (site) => {
-      const stats = await getSiteStats(site.id);
-      return { ...site, ...stats } as SiteWithStats;
-    })
-  );
+    return Promise.all(
+      publicSites.map(async (site) => {
+        const stats = await getSiteStats(site.id);
+        return { ...site, ...stats } as SiteWithStats;
+      })
+    );
+  });
 }
 
 export async function getSiteByUuid(uuid: string) {
@@ -318,32 +336,34 @@ export interface PublicCheckFeed {
   checkedAt: Date;
 }
 
-export async function getRecentPublicChecks(limit = 6): Promise<PublicCheckFeed[]> {
-  const db = getDb();
-  const publicSites = await db
-    .select({ id: sites.id, url: sites.url })
-    .from(sites)
-    .where(eq(sites.isPublic, true))
-    .limit(30);
-  if (publicSites.length === 0) return [];
+export function getRecentPublicChecks(limit = 6): Promise<PublicCheckFeed[]> {
+  return withTtlCache(`public-checks-${limit}`, PUBLIC_FEED_TTL_MS, async () => {
+    const db = getDb();
+    const publicSites = await db
+      .select({ id: sites.id, url: sites.url })
+      .from(sites)
+      .where(eq(sites.isPublic, true))
+      .limit(30);
+    if (publicSites.length === 0) return [];
 
-  const siteIds = publicSites.map((s) => s.id);
-  const rows = (await db
-    .select()
-    .from(checks)
-    .where(inArray(checks.siteId, siteIds))
-    .orderBy(desc(checks.checkedAt))
-    .limit(limit)) as Check[];
+    const siteIds = publicSites.map((s) => s.id);
+    const rows = (await db
+      .select()
+      .from(checks)
+      .where(inArray(checks.siteId, siteIds))
+      .orderBy(desc(checks.checkedAt))
+      .limit(limit)) as Check[];
 
-  const urlById = new Map(publicSites.map((s) => [s.id, s.url]));
-  return rows.map((c) => ({
-    id: c.id,
-    url: urlById.get(c.siteId) ?? "",
-    status: c.status,
-    statusCode: c.statusCode,
-    responseMs: c.responseMs,
-    checkedAt: c.checkedAt,
-  }));
+    const urlById = new Map(publicSites.map((s) => [s.id, s.url]));
+    return rows.map((c) => ({
+      id: c.id,
+      url: urlById.get(c.siteId) ?? "",
+      status: c.status,
+      statusCode: c.statusCode,
+      responseMs: c.responseMs,
+      checkedAt: c.checkedAt,
+    }));
+  });
 }
 
 export async function getRecentChecksByUser(

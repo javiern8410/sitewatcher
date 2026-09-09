@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { Show, SignInButton, UserButton } from "@clerk/nextjs";
 import { MaterialIcon } from "@/components/dashboard/material-icon";
+import { NavActions } from "@/components/landing/nav-actions";
 
 interface NavbarProps {
   hideActions?: boolean;
@@ -43,32 +43,7 @@ export function Navbar({ hideActions }: NavbarProps) {
             </nav>
 
             <div className="flex items-center gap-4">
-              <Show when="signed-in">
-                <Link
-                  href="/dashboard"
-                  className="bg-primary px-4 py-2 text-sm font-medium text-on-primary transition-opacity hover:opacity-90 rounded-lg"
-                >
-                  Mi dashboard
-                </Link>
-                <UserButton
-                  appearance={{
-                    elements: { avatarBox: "h-9 w-9 rounded-full" },
-                  }}
-                />
-              </Show>
-              <Show when="signed-out">
-                <SignInButton mode="modal">
-                  <button className="text-sm font-medium text-on-surface transition-colors hover:text-primary">
-                    Iniciar sesión
-                  </button>
-                </SignInButton>
-                <Link
-                  href="/#empieza"
-                  className="bg-primary px-4 py-2 text-sm font-medium text-on-primary transition-opacity hover:opacity-90 rounded-lg"
-                >
-                  Empezar
-                </Link>
-              </Show>
+              <NavActions />
             </div>
           </>
         )}
