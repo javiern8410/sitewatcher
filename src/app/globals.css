@@ -322,6 +322,12 @@
     font-feature-settings: "liga";
     -webkit-font-smoothing: antialiased;
   }
+  .material-symbols-outlined {
+    visibility: hidden;
+  }
+  .ms-ready .material-symbols-outlined {
+    visibility: visible;
+  }
 }
 
 @layer utilities {
