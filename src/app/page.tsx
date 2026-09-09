@@ -65,9 +65,9 @@ export default function LandingPage() {
                   <div className="flex items-center gap-3">
                     <div className="h-3 w-3 animate-pulse rounded-full bg-primary"></div>
                     <div>
-                      <h3 className="text-sm font-semibold text-on-surface">
+                      <h2 className="text-sm font-semibold text-on-surface">
                         Estado global del clúster
-                      </h3>
+                      </h2>
                       <p className="text-xs text-on-surface-variant">
                         Las 24 regiones operativas
                       </p>

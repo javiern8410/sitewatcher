@@ -6,6 +6,14 @@ Formato: últimos cambios primero. Cada entrada agrupa los commits relacionados 
 
 ---
 
+## PageSpeed: font-display y jerarquía de encabezados — ✅ aplicado
+
+- **Visualización de fuentes**: el cargador async de Material Symbols usa ahora `display=swap` (antes `block`) en la URL de Google Fonts, tal y como recomienda la auditoría. Para que `swap` no muestre las ligaduras del icono como texto, se ocultan los iconos hasta que la fuente está lista (`visibility: hidden` en `.material-symbols-outlined` + clase `ms-ready` en `html` activada con `document.fonts.ready` y un timeout de 3,5 s de respaldo).
+- **Jerarquía de encabezados**: el título "Estado global del clúster" del hero pasa de `<h3>` a `<h2>` (venía después del `<h1>` sin nivel intermedio), y el nombre del sitio en las tarjetas de la comunidad pasa de `<h4>` a `<h3>` (estaba tras el `<h2>` de sección). Con esto la secuencia h1→h2→h3 ya no salta niveles.
+- Nota: la petición a `la-wf.taboola.com` (0 B, colgada en la ruta crítica) **no aparece en el código de la app**; es ajena al stack (probable extensión/navegador con el que se ejecutó el test) y no se puede eliminar desde el proyecto.
+
+---
+
 ## Rendimiento: home estática y datos de comunidad en cliente — ✅ aplicado
 
 - La landing `/` se sirve **estática** (`force-static`) desde el CDN. Antes era `force-dynamic` y en cada visita anónima ejecutaba `auth()` + `getPublicSites()` (con N+1) + `getRecentPublicChecks()` contra Neon; con la BD fría (auto-pause de Neon) el TTFB disparaba FCP/LCP a ~23 s en PageSpeed Insights.

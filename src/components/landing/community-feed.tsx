@@ -139,9 +139,9 @@ export function CommunityFeed() {
                         />
                       </div>
                       <div className="min-w-0">
-                        <h4 className="truncate text-sm font-semibold text-on-surface">
-                          {site.name ?? site.url}
-                        </h4>
+<h3 className="truncate text-sm font-semibold text-on-surface">
+                        {site.name ?? site.url}
+                      </h3>
                         <span className="truncate text-xs text-outline">
                           {site.url}
                         </span>
