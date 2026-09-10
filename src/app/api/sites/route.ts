@@ -48,8 +48,16 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Solo se permiten URLs http(s)" }, { status: 400 });
     }
 
-    const site = await createSite(parsed.toString(), name, userId ?? null, intervalMinutes);
-    return NextResponse.json(site, { status: 201 });
+    const { site, created } = await createSite(
+      parsed.toString(),
+      name,
+      userId ?? null,
+      intervalMinutes
+    );
+    return NextResponse.json(
+      { ...site, duplicate: !created },
+      { status: created ? 201 : 200 }
+    );
   } catch (err) {
     const message = err instanceof Error ? err.message : "Error del servidor";
     return NextResponse.json({ error: message }, { status: 500 });

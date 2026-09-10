@@ -69,7 +69,18 @@ export async function createSite(
       throw new Error(`Plan ${user.plan} allows max ${limits.maxSites} sites`);
     }
   } else {
-    expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    const now = new Date();
+    const [existing] = await db
+      .select()
+      .from(sites)
+      .where(
+        and(eq(sites.isPublic, true), eq(sites.url, url), gte(sites.expiresAt, now))
+      )
+      .limit(1);
+    if (existing) {
+      return { site: existing, created: false };
+    }
+    expiresAt = new Date(now.getTime() + 24 * 60 * 60 * 1000);
     intervalMinutes = Math.max(intervalMinutes, GUEST_PLAN.checkIntervalMinutes);
   }
 
@@ -85,7 +96,7 @@ export async function createSite(
     })
     .returning();
 
-  return site;
+  return { site, created: true };
 }
 
 async function resolveOwnedSite(id: string, clerkId: string) {
@@ -170,8 +181,16 @@ export function getPublicSites(): Promise<SiteWithStats[]> {
       .orderBy(desc(sites.createdAt))
       .limit(50);
 
+    const seen = new Set<string>();
+    const uniqueSites = publicSites.filter((site) => {
+      const key = site.url.toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+
     return Promise.all(
-      publicSites.map(async (site) => {
+      uniqueSites.map(async (site) => {
         const stats = await getSiteStats(site.id);
         return { ...site, ...stats } as SiteWithStats;
       })
