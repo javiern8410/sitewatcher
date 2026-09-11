@@ -6,6 +6,15 @@ Formato: últimos cambios primero. Cada entrada agrupa los commits relacionados 
 
 ---
 
+## Sin duplicados en la comunidad y captcha en el formulario público — ✅ aplicado
+
+- **Validación anti-duplicados en sitios públicos**: al crear un sitio como invitado (`POST /api/sites` sin sesión), `createSite` comprueba primero si ya existe un sitio **público activo** (misma URL normalizada y no expirado); si existe, lo **devuelve en lugar de insertar** uno nuevo (respuesta `200` con `duplicate: true`; si no, `201` con `duplicate: false`). Así un mismo sitio no aparece dos veces en la comunidad.
+- **Dedupe defensivo en lectura**: `getPublicSites` (el feed de monitores de la comunidad) agrupa por URL y se queda con el sitio más reciente, de modo que también se limpian duplicados que ya existieran en BD antes de esta validación.
+- **Captcha simple en `StartForm`** (formulario público de la landing): reto aritmético "¿Cuánto es A + B?" generado aleatoriamente, con entrada numérica y botón de refrescar nueva pregunta. Si la respuesta no coincide, no se envía el `POST` y se regenera el reto. Detección previa del duplicado: aviso con toast y redirección a la página pública del sitio ya existente.
+- Nota: el captcha es client-side (anti-spam ligero, no rompe el prerender estático: se genera al enfocar el campo URL, sin `setState` en efectos). Para un antispam fuerte haría falta un provider (turnstile/recaptcha) en el servidor.
+
+---
+
 ## PageSpeed: font-display y jerarquía de encabezados — ✅ aplicado
 
 - **Visualización de fuentes**: el cargador async de Material Symbols usa ahora `display=swap` (antes `block`) en la URL de Google Fonts, tal y como recomienda la auditoría. Para que `swap` no muestre las ligaduras del icono como texto, se ocultan los iconos hasta que la fuente está lista (`visibility: hidden` en `.material-symbols-outlined` + clase `ms-ready` en `html` activada con `document.fonts.ready` y un timeout de 3,5 s de respaldo).
