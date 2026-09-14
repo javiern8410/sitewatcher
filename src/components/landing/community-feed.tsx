@@ -11,28 +11,46 @@ interface FeedData {
   checks: PublicCheckFeed[];
 }
 
+interface CommunityFeedProps {
+  initialSites: SiteWithStats[];
+  initialChecks: PublicCheckFeed[];
+}
+
 const nf = new Intl.NumberFormat("es-ES");
 
-export function CommunityFeed() {
-  const [data, setData] = useState<FeedData | null>(null);
+export function CommunityFeed({ initialSites, initialChecks }: CommunityFeedProps) {
+  const [data, setData] = useState<FeedData>({
+    sites: initialSites,
+    checks: initialChecks,
+  });
 
   useEffect(() => {
     let alive = true;
-    fetch("/api/public/feed")
-      .then((res) => (res.ok ? (res.json() as Promise<FeedData>) : null))
-      .then((json) => {
-        if (alive && json) setData(json);
-      })
-      .catch(() => {
-        /* conserva el estado vacío si la red falla */
-      });
+    async function refresh() {
+      try {
+        const res = await fetch(`/api/public/feed?t=${Date.now()}`);
+        if (!res.ok) return;
+        const json = (await res.json()) as FeedData;
+        if (alive) setData(json);
+      } catch {
+        /* conserva los datos actuales si la red falla */
+      }
+    }
+    void refresh();
+    const id = setInterval(() => void refresh(), 30_000);
+    function onFocus() {
+      void refresh();
+    }
+    window.addEventListener("focus", onFocus);
     return () => {
       alive = false;
+      clearInterval(id);
+      window.removeEventListener("focus", onFocus);
     };
   }, []);
 
-  const sites = data?.sites ?? [];
-  const checks = data?.checks ?? [];
+  const sites = data.sites;
+  const checks = data.checks;
 
   const communityUptime =
     sites.length > 0
@@ -46,15 +64,15 @@ export function CommunityFeed() {
       <section className="bg-surface-container-low px-6 py-12 lg:px-8">
         <div className="mx-auto grid max-w-[1440px] grid-cols-1 gap-8 text-center md:grid-cols-3">
           <MetricCard
-            value={data ? `${communityUptime.toFixed(2)}%` : "—"}
+            value={`${communityUptime.toFixed(2)}%`}
             label="Disponibilidad de la comunidad"
           />
           <MetricCard
-            value={data ? nf.format(sites.length) : "—"}
+            value={nf.format(sites.length)}
             label="Sitios públicos monitoreados"
           />
           <MetricCard
-            value={data ? nf.format(communityChecks) : "—"}
+            value={nf.format(communityChecks)}
             label="Chequeos en las últimas 24 h"
           />
         </div>
@@ -93,7 +111,7 @@ export function CommunityFeed() {
           </div>
 
           <div className="lg:col-span-7">
-            <LiveFeed checks={checks} loading={!data} />
+            <LiveFeed checks={checks} />
           </div>
         </div>
       </section>
@@ -112,14 +130,7 @@ export function CommunityFeed() {
             estado de sus servicios, o comparte la tuya.
           </p>
           <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {data === null ? (
-              Array.from({ length: 6 }).map((_, i) => (
-                <div
-                  key={i}
-                  className="h-[104px] animate-pulse rounded-xl bg-surface-container-low"
-                />
-              ))
-            ) : sites.length === 0 ? (
+            {sites.length === 0 ? (
               <p className="col-span-full text-center text-on-surface-variant">
                 Aún no hay sitios monitoreados. ¡Sé el primero!
               </p>
@@ -178,13 +189,7 @@ function MetricCard({ value, label }: { value: string; label: string }) {
   );
 }
 
-function LiveFeed({
-  checks,
-  loading,
-}: {
-  checks: PublicCheckFeed[];
-  loading: boolean;
-}) {
+function LiveFeed({ checks }: { checks: PublicCheckFeed[] }) {
   return (
     <div className="rounded-2xl border border-white/80 bg-surface-container-lowest p-6 shadow-xl">
       <div className="mb-4 flex items-center justify-between border-b border-surface-container pb-4">
@@ -200,14 +205,7 @@ function LiveFeed({
         </div>
       </div>
       <div className="space-y-3">
-        {loading ? (
-          Array.from({ length: 4 }).map((_, i) => (
-            <div
-              key={i}
-              className="h-[52px] animate-pulse rounded-xl bg-surface-container-low"
-            />
-          ))
-        ) : checks.length === 0 ? (
+        {checks.length === 0 ? (
           <p className="rounded-xl bg-surface-container-low p-4 text-center text-sm text-on-surface-variant">
             Aún no hay actividad reciente de los sitios públicos.
           </p>
