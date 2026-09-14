@@ -34,7 +34,14 @@ async function withTtlCache<T>(
   return value;
 }
 
-const PUBLIC_FEED_TTL_MS = 60_000;
+const PUBLIC_FEED_TTL_MS = 30_000;
+
+export function invalidatePublicFeedCache() {
+  ttlCache.delete("public-sites");
+  for (const key of ttlCache.keys()) {
+    if (key.startsWith("public-checks-")) ttlCache.delete(key);
+  }
+}
 
 export async function createSite(
   url: string,
@@ -95,6 +102,8 @@ export async function createSite(
       expiresAt,
     })
     .returning();
+
+  if (!userId) invalidatePublicFeedCache();
 
   return { site, created: true };
 }

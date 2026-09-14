@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
+import { revalidatePath } from "next/cache";
 import { createSite, getSitesByUserId } from "@/application/site-service";
 
 export const runtime = "nodejs";
@@ -54,6 +55,9 @@ export async function POST(request: Request) {
       userId ?? null,
       intervalMinutes
     );
+    if (!userId && created) {
+      await revalidatePath("/");
+    }
     return NextResponse.json(
       { ...site, duplicate: !created },
       { status: created ? 201 : 200 }

@@ -3,10 +3,16 @@ import { StartForm } from "@/components/landing/start-form";
 import { LandingDashboardSummary } from "@/components/landing/dashboard-summary";
 import { CommunityFeed } from "@/components/landing/community-feed";
 import { MaterialIcon } from "@/components/dashboard/material-icon";
+import { getPublicSites, getRecentPublicChecks } from "@/application/site-service";
 
-export const dynamic = "force-static";
+export const revalidate = 30;
 
-export default function LandingPage() {
+export default async function LandingPage() {
+  const [publicSites, recentChecks] = await Promise.all([
+    getPublicSites(),
+    getRecentPublicChecks(6),
+  ]);
+
   return (
     <div className="relative flex min-h-screen flex-col overflow-x-hidden bg-surface text-on-surface">
       <Navbar />
@@ -128,7 +134,7 @@ export default function LandingPage() {
         </section>
 
 <LandingDashboardSummary />
-        <CommunityFeed />
+        <CommunityFeed initialSites={publicSites} initialChecks={recentChecks} />
 
         {/* Features */}
         <section id="features" className="mx-auto w-full max-w-[1440px] scroll-mt-24 px-6 py-24 lg:px-8">

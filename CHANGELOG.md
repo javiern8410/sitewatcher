@@ -6,6 +6,17 @@ Formato: últimos cambios primero. Cada entrada agrupa los commits relacionados 
 
 ---
 
+## Comunidad en vivo: ISR + invalidación al crear sitios — ✅ aplicado
+
+- **La sección de comunidad ya no arranca vacía**: la home pasa de `force-static` a **ISR** (`revalidate = 30 s`). Los datos públicos (sitios, métricas y telemetría) se **renderizan en el servidor y entran dentro del HTML** que sirve el CDN, de modo que al entrar el usuario ve la información de inmediato, sin los skeletons del fetch posterior a hidratación.
+- **Al agregar un sitio se actualiza la sección**: `POST /api/sites` (visitante) invalida la caché TTL del feed (`invalidatePublicFeedCache`) y llama a `revalidatePath("/")`, regenerando la home con el nuevo sitio al momento en vez de esperar los 30 s de ISR. El feed `/api/public/feed` acorta su stale de 300 s a `s-maxage=30, stale-while-revalidate=60` y el TTL del servidor baja a 30 s.
+- **Refresco en vivo en cliente**: `CommunityFeed` recibe ahora los datos iniciales por props y refresca en segundo plano cada 30 s (y al ganar foco) con un fetch sin caché de CDN (`?t=`), cubriendo el caso de alguien ya mirando la página cuando se crea un sitio en otra pestaña.
+- `getPublicSites`/`getRecentPublicChecks` se ejecutan ahora también durante el prerender/ISR; por diseño de ISR la home se mantiene estática en el CDN (sin penalizar FCP) y su revalidación está gobernada por los 30 s.
+
+**Decisión:** el dato de comunidad es "volátil" pero queríamos que la landing lo muestre al instante y que cree sitios sin esperas → mejor entre ambos mundos: HTML estático con datos (ISR) + invalidación dirigida en la creación + refresh ligero en cliente. Trade-off: una query agregada extra en cada regeneración ISR (limitada a 1/30 s por deploy).
+
+---
+
 ## Sin duplicados en la comunidad y captcha en el formulario público — ✅ aplicado
 
 - **Validación anti-duplicados en sitios públicos**: al crear un sitio como invitado (`POST /api/sites` sin sesión), `createSite` comprueba primero si ya existe un sitio **público activo** (misma URL normalizada y no expirado); si existe, lo **devuelve en lugar de insertar** uno nuevo (respuesta `200` con `duplicate: true`; si no, `201` con `duplicate: false`). Así un mismo sitio no aparece dos veces en la comunidad.
