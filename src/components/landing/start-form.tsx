@@ -12,10 +12,14 @@ function makeChallenge() {
   return { a, b };
 }
 
+const DEFAULT_INTERVAL_MINUTES = 15;
+
 export function StartForm() {
   const [url, setUrl] = useState("");
   const [loading, setLoading] = useState(false);
-  const [challenge, setChallenge] = useState<null | { a: number; b: number }>(null);
+  const [challenge, setChallenge] = useState<null | { a: number; b: number }>(
+    null,
+  );
   const [captchaAnswer, setCaptchaAnswer] = useState("");
   const router = useRouter();
   const { userId, isLoaded } = useAuth();
@@ -45,7 +49,7 @@ export function StartForm() {
         body: JSON.stringify({
           url: url.trim(),
           name: null,
-          intervalMinutes: 5,
+          intervalMinutes: DEFAULT_INTERVAL_MINUTES,
         }),
       });
 
@@ -56,7 +60,9 @@ export function StartForm() {
       }
 
       if (data.duplicate) {
-        toast.info("Este sitio ya estaba en la comunidad, abriendo su página pública");
+        toast.info(
+          "Este sitio ya estaba en la comunidad, abriendo su página pública",
+        );
       } else {
         toast.success("Sitio agregado correctamente");
       }
@@ -122,7 +128,9 @@ export function StartForm() {
             inputMode="numeric"
             autoComplete="off"
             value={captchaAnswer}
-            onChange={(e) => setCaptchaAnswer(e.target.value.replace(/\D/g, ""))}
+            onChange={(e) =>
+              setCaptchaAnswer(e.target.value.replace(/\D/g, ""))
+            }
             placeholder="Resultado"
             aria-label="Respuesta del captcha"
             className="w-24 rounded-lg border border-surface-variant bg-surface-container-lowest px-3 py-1.5 text-center text-sm text-on-surface placeholder:text-outline focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
