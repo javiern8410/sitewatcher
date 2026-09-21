@@ -8,17 +8,179 @@ import {
   and,
   gte,
   lte,
+  lt,
   ne,
   inArray,
   count as drizzleCount,
-  avg as drizzleAvg,
   sql,
 } from "drizzle-orm";
-import type { SiteWithStats, DashboardData, Check, CheckStatus } from "@/domain/types";
+import type { Site, SiteWithStats, DashboardData, Check, CheckStatus } from "@/domain/types";
 import { getLimitsForPlan, historyDaysForPlan, GUEST_PLAN, type PlanTier } from "@/domain/plans";
 import { getUserByClerkId, getUserById, getOrCreateUser } from "./user-service";
 
 const RECENT_CHECKS_LIMIT = 1500;
+const MS_DAY = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+const MAX_EXPANDED_PROBES = 150_000;
+
+interface ExpansionSet {
+  anchor: Check | null;
+  rows: Check[];
+}
+
+export interface ExpandedProbe {
+  id: string;
+  siteId: string;
+  status: CheckStatus;
+  statusCode: number | null;
+  responseMs: number | null;
+  error: string | null;
+  checkedAt: Date;
+}
+
+/** Trae las transiciones dentro de la ventana y el último registro anterior a `from` (ancla). */
+async function fetchExpansionSets(
+  siteIds: string[],
+  from: Date,
+  to: Date
+): Promise<Map<string, ExpansionSet>> {
+  const sets = new Map<string, ExpansionSet>();
+  if (siteIds.length === 0) return sets;
+
+  const db = getDb();
+  const windowRows = (await db
+    .select()
+    .from(checks)
+    .where(
+      and(inArray(checks.siteId, siteIds), gte(checks.checkedAt, from), lte(checks.checkedAt, to))
+    )
+    .orderBy(asc(checks.checkedAt))) as Check[];
+
+  const bySite = new Map<string, Check[]>();
+  for (const row of windowRows) {
+    const list = bySite.get(row.siteId);
+    if (list) list.push(row);
+    else bySite.set(row.siteId, [row]);
+  }
+
+  const anchors = await Promise.all(
+    siteIds.map(async (siteId) => {
+      const [row] = (await db
+        .select()
+        .from(checks)
+        .where(and(eq(checks.siteId, siteId), lt(checks.checkedAt, from)))
+        .orderBy(desc(checks.checkedAt))
+        .limit(1)) as Check[];
+      return row ?? null;
+    })
+  );
+
+  siteIds.forEach((siteId, i) => {
+    sets.set(siteId, { anchor: anchors[i], rows: bySite.get(siteId) ?? [] });
+  });
+
+  return sets;
+}
+
+/** Expande transiciones a probes por intervalo, manteniendo cada estado hasta el siguiente cambio. */
+function expandSiteProbes(
+  expansion: ExpansionSet,
+  site: Pick<Site, "intervalMinutes">,
+  from: Date,
+  to: Date
+): ExpandedProbe[] {
+  const { anchor, rows } = expansion;
+  if (rows.length === 0 && !anchor) return [];
+
+  const interval = Math.max(
+    1,
+    (rows[0]?.intervalMinutes ?? anchor?.intervalMinutes ?? site.intervalMinutes) || 1
+  );
+  const stepMs = interval * 60 * 1000;
+  const toMs = to.getTime();
+
+  const probes: ExpandedProbe[] = [];
+  const makeProbe = (t: number, base: Check): ExpandedProbe => ({
+    id: `${base.id}-${t}`,
+    siteId: base.siteId,
+    status: base.status,
+    statusCode: base.statusCode,
+    responseMs: base.responseMs,
+    error: base.error,
+    checkedAt: new Date(t),
+  });
+
+  // Segmento inicial: estado del ancla hasta el primer cambio registrado.
+  if (anchor) {
+    const headEnd = rows.length > 0 ? rows[0].checkedAt.getTime() : toMs;
+    let t = from.getTime();
+    while (t < headEnd) {
+      probes.push(makeProbe(t, anchor));
+      t += stepMs;
+      if (probes.length >= MAX_EXPANDED_PROBES) return probes;
+    }
+  }
+
+  // Segmentos intermedios/final: cada transición mantiene su estado hasta la siguiente.
+  for (let i = 0; i < rows.length; i++) {
+    const cur = rows[i];
+    const segEnd = i + 1 < rows.length ? rows[i + 1].checkedAt.getTime() : toMs;
+    let t = cur.checkedAt.getTime();
+    while (t < segEnd) {
+      probes.push(makeProbe(t, cur));
+      t += stepMs;
+      if (probes.length >= MAX_EXPANDED_PROBES) return probes;
+    }
+  }
+
+  return probes;
+}
+
+function lastCheckOf(expansion: ExpansionSet): Check | null {
+  const { anchor, rows } = expansion;
+  return rows[rows.length - 1] ?? anchor ?? null;
+}
+
+function computeSiteStats(expansion: ExpansionSet, probes: ExpandedProbe[]) {
+  const totalChecks = probes.length;
+
+  if (totalChecks === 0) {
+    return {
+      uptime: 100,
+      avgResponseMs: 0,
+      lastCheck: lastCheckOf(expansion),
+      totalChecks: 0,
+      okChecks: 0,
+    };
+  }
+
+  const okChecks = probes.reduce((sum, p) => sum + (p.status === "ok" ? 1 : 0), 0);
+  const uptime = (okChecks / totalChecks) * 100;
+
+  const { anchor, rows } = expansion;
+  const avgSource = rows.length > 0 ? rows : anchor ? [anchor] : [];
+  const avgResponseMs =
+    avgSource.length > 0
+      ? Math.round(
+          avgSource.reduce((sum, c) => sum + (c.responseMs ?? 0), 0) / avgSource.length
+        )
+      : 0;
+
+  return {
+    uptime,
+    avgResponseMs,
+    lastCheck: lastCheckOf(expansion),
+    totalChecks,
+    okChecks,
+  };
+}
+
+function computeDashboardStats(expansion: ExpansionSet, probes: ExpandedProbe[]) {
+  const base = computeSiteStats(expansion, probes);
+  const warningChecks = probes.reduce((sum, p) => sum + (p.status === "warning" ? 1 : 0), 0);
+  const criticalChecks = probes.reduce((sum, p) => sum + (p.status === "critical" ? 1 : 0), 0);
+  return { ...base, warningChecks, criticalChecks };
+}
 
 const ttlCache = new Map<string, { expiresAt: number; value: unknown }>();
 
@@ -172,12 +334,19 @@ export async function getSitesByUserId(clerkId: string) {
     .where(eq(sites.userId, user.id))
     .orderBy(desc(sites.createdAt));
 
-  return Promise.all(
-    userSites.map(async (site) => {
-      const stats = await getSiteStats(site.id);
-      return { ...site, ...stats };
-    })
+  const now = new Date();
+  const from = new Date(now.getTime() - MS_DAY);
+  const expansions = await fetchExpansionSets(
+    userSites.map((s) => s.id),
+    from,
+    now
   );
+
+  return userSites.map((site) => {
+    const expansion = expansions.get(site.id)!;
+    const probes = expandSiteProbes(expansion, site, from, now);
+    return { ...site, ...computeSiteStats(expansion, probes) } as SiteWithStats;
+  });
 }
 
 export function getPublicSites(): Promise<SiteWithStats[]> {
@@ -198,12 +367,19 @@ export function getPublicSites(): Promise<SiteWithStats[]> {
       return true;
     });
 
-    return Promise.all(
-      uniqueSites.map(async (site) => {
-        const stats = await getSiteStats(site.id);
-        return { ...site, ...stats } as SiteWithStats;
-      })
+    const now = new Date();
+    const from = new Date(now.getTime() - MS_DAY);
+    const expansions = await fetchExpansionSets(
+      uniqueSites.map((s) => s.id),
+      from,
+      now
     );
+
+    return uniqueSites.map((site) => {
+      const expansion = expansions.get(site.id)!;
+      const probes = expandSiteProbes(expansion, site, from, now);
+      return { ...site, ...computeSiteStats(expansion, probes) } as SiteWithStats;
+    });
   });
 }
 
@@ -214,17 +390,8 @@ export async function getSiteByUuid(uuid: string) {
 }
 
 export async function getSiteStats(siteId: string) {
-  const db = getDb();
-  const now = new Date();
-  const twentyFourHoursAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-
-  const siteChecks = (await db
-    .select()
-    .from(checks)
-    .where(and(eq(checks.siteId, siteId), gte(checks.checkedAt, twentyFourHoursAgo)))
-    .orderBy(desc(checks.checkedAt))) as Check[];
-
-  if (siteChecks.length === 0) {
+  const site = await getSiteByUuid(siteId);
+  if (!site) {
     return {
       uptime: 100,
       avgResponseMs: 0,
@@ -234,18 +401,11 @@ export async function getSiteStats(siteId: string) {
     };
   }
 
-  const okChecks = siteChecks.filter((c) => c.status === "ok").length;
-  const uptime = (okChecks / siteChecks.length) * 100;
-  const avgResponseMs =
-    siteChecks.reduce((sum, c) => sum + (c.responseMs ?? 0), 0) / siteChecks.length;
-
-  return {
-    uptime,
-    avgResponseMs: Math.round(avgResponseMs),
-    lastCheck: siteChecks[0] ?? null,
-    totalChecks: siteChecks.length,
-    okChecks,
-  };
+  const now = new Date();
+  const from = new Date(now.getTime() - MS_DAY);
+  const expansion = (await fetchExpansionSets([siteId], from, now)).get(siteId)!;
+  const probes = expandSiteProbes(expansion, site, from, now);
+  return computeSiteStats(expansion, probes);
 }
 
 export async function getDashboardData(uuid: string): Promise<DashboardData | null> {
@@ -254,11 +414,10 @@ export async function getDashboardData(uuid: string): Promise<DashboardData | nu
 
   const db = getDb();
   const now = new Date();
-  const dayMs = 24 * 60 * 60 * 1000;
 
   const owner = site.userId ? await getUserById(site.userId) : null;
   const historyDays = historyDaysForPlan(owner ? (owner.plan as PlanTier) : null);
-  const historyStart = new Date(now.getTime() - historyDays * dayMs);
+  const historyStart = new Date(now.getTime() - historyDays * MS_DAY);
 
   const [oldestCheck] = await db
     .select({ checkedAt: checks.checkedAt })
@@ -267,61 +426,24 @@ export async function getDashboardData(uuid: string): Promise<DashboardData | nu
     .orderBy(asc(checks.checkedAt))
     .limit(1);
 
-  let windowStart = historyStart;
-  if (oldestCheck?.checkedAt && oldestCheck.checkedAt > historyStart) {
-    windowStart = oldestCheck.checkedAt;
-  }
+  const windowStart =
+    oldestCheck?.checkedAt && oldestCheck.checkedAt > historyStart
+      ? oldestCheck.checkedAt
+      : historyStart;
 
-  const historyWhere = and(eq(checks.siteId, uuid), gte(checks.checkedAt, windowStart));
+  const expansion = (await fetchExpansionSets([uuid], windowStart, now)).get(uuid)!;
+  const probes = expandSiteProbes(expansion, site, windowStart, now);
+  const stats = computeDashboardStats(expansion, probes);
 
-  const statusAgg = (await db
-    .select({
-      status: checks.status,
-      total: drizzleCount(checks.id),
-      nonNull: drizzleCount(checks.responseMs),
-      avgMs: drizzleAvg(checks.responseMs),
-    })
-    .from(checks)
-    .where(historyWhere)
-    .groupBy(checks.status)) as unknown as Array<{
-    status: string;
-    total: number;
-    nonNull: number;
-    avgMs: number | null;
-  }>;
-
-  const totalChecks = statusAgg.reduce((sum, row) => sum + Number(row.total), 0);
-  const statusCount = (status: string) =>
-    statusAgg.find((row) => row.status === status)?.total ?? 0;
-  const okChecks = statusCount("ok");
-  const warningChecks = statusCount("warning");
-  const criticalChecks = statusCount("critical");
-
-  const sumResponseMs = statusAgg.reduce(
-    (sum, row) => sum + (Number(row.avgMs) || 0) * Number(row.nonNull),
-    0
-  );
-  const avgResponseMs = totalChecks > 0 ? Math.round(sumResponseMs / totalChecks) : 0;
-
-  const siteChecks = (await db
-    .select()
-    .from(checks)
-    .where(historyWhere)
-    .orderBy(desc(checks.checkedAt))
-    .limit(RECENT_CHECKS_LIMIT)) as Check[];
+  const checksList = [...probes]
+    .sort((a, b) => b.checkedAt.getTime() - a.checkedAt.getTime())
+    .slice(0, RECENT_CHECKS_LIMIT);
 
   return {
     site,
-    checks: siteChecks,
+    checks: checksList,
     historyDays,
-    stats: {
-      uptime: totalChecks > 0 ? (okChecks / totalChecks) * 100 : 100,
-      avgResponseMs,
-      totalChecks,
-      okChecks,
-      warningChecks,
-      criticalChecks,
-    },
+    stats,
   };
 }
 
@@ -334,23 +456,24 @@ export async function cleanupExpiredSites() {
 }
 
 export async function getChecksByWindow(siteId: string, hours: number) {
-  const db = getDb();
-  const since = new Date(Date.now() - hours * 60 * 60 * 1000);
+  const site = await getSiteByUuid(siteId);
+  const now = new Date();
+  const since = new Date(now.getTime() - hours * HOUR_MS);
 
-  const siteChecks = (await db
-    .select()
-    .from(checks)
-    .where(and(eq(checks.siteId, siteId), gte(checks.checkedAt, since)))
-    .orderBy(desc(checks.checkedAt))) as Check[];
+  if (!site) {
+    return { checks: [], stats: { uptime: 100, totalChecks: 0, okChecks: 0 } };
+  }
 
-  const totalChecks = siteChecks.length;
-  const okChecks = siteChecks.filter((c) => c.status === "ok").length;
+  const expansion = (await fetchExpansionSets([siteId], since, now)).get(siteId)!;
+  const probes = expandSiteProbes(expansion, site, since, now);
+  const stats = computeSiteStats(expansion, probes);
 
   return {
-    checks: siteChecks,
+    checks: [...probes].sort((a, b) => b.checkedAt.getTime() - a.checkedAt.getTime()),
     stats: {
-      uptime: totalChecks > 0 ? (okChecks / totalChecks) * 100 : 100,
-      totalChecks,
+      uptime: stats.uptime,
+      totalChecks: stats.totalChecks,
+      okChecks: stats.okChecks,
     },
   };
 }
@@ -408,13 +531,22 @@ export async function getRecentChecksByUser(
     .where(eq(sites.userId, user.id));
   if (userSites.length === 0) return [];
 
-  const siteIds = userSites.map((s) => s.id);
-  return (await db
-    .select()
-    .from(checks)
-    .where(inArray(checks.siteId, siteIds))
-    .orderBy(desc(checks.checkedAt))
-    .limit(limit)) as Check[];
+  const days = historyDaysForPlan(user.plan as PlanTier | null);
+  const now = new Date();
+  const from = new Date(now.getTime() - days * MS_DAY);
+  const expansions = await fetchExpansionSets(
+    userSites.map((s) => s.id),
+    from,
+    now
+  );
+
+  const all: ExpandedProbe[] = [];
+  for (const site of userSites) {
+    const expansion = expansions.get(site.id)!;
+    all.push(...expandSiteProbes(expansion, site, from, now));
+  }
+  all.sort((a, b) => b.checkedAt.getTime() - a.checkedAt.getTime());
+  return all.slice(0, limit);
 }
 
 export interface AlertFilter {

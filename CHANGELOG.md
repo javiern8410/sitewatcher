@@ -6,6 +6,18 @@ Formato: últimos cambios primero. Cada entrada agrupa los commits relacionados 
 
 ---
 
+## Modelo de transiciones: la BD solo guarda cambios de estado — ✅ aplicado
+
+- **El job ya no inserta una fila por probe**: `runChecks` y `checkSiteById` comparan el estado del último registro (`latest.status`) con el resultado del probe y **solo insertan si cambió** (`ok`/`warning`/`critical` + datos del check). El sitio se actualiza en cada corrida con `last_checked_at` y el nuevo `last_response_ms` (latencia en vivo sin persistir filas intermedias). `notifyStateChange` sigue disparando solo ante transición real y con registro previo existente.
+- **Cadencia por transición**: nueva columna `checks.interval_minutes` (cadencia del sitio en el momento del cambio) para reconstruir el tiempo transcurrido entre transiciones aunque luego se edite la frecuencia. Nuevo `sites.last_response_ms` para la latencia del último probe.
+- **Lectura por expansión**: `site-service` expone helpers (`fetchExpansionSets`, `expandSiteProbes`, `computeSiteStats`) que reconstruyen los probes **por intervalo** a partir de un ancla (último registro anterior a la ventana) + transiciones, manteniendo cada estado hasta el siguiente cambio. Se reescriben sobre ellos `getSiteStats`, `getSitesByUserId`, `getPublicSites`, `getDashboardData`, `getChecksByWindow` (CSV y modal de logs) y `getRecentChecksByUser` (tendencia con serie completa en vez de 2000 filas crudas). `uptime`, "chequeos" y conteos por estado pasan a ser **computados**; `avgResponseMs` es la media de las transiciones de la ventana.
+- **Compactación del histórico**: script one-off que borró las filas consecutivas con el mismo status por sitio (`lag()`) y backfilleó `interval_minutes` desde `sites.interval_minutes`. Resultado: **3419 → 285 filas** (misma información de estado, ~11× menos registros).
+- Migración aplicada con `drizzle-kit push` (columnas `interval_minutes` y `last_response_ms`).
+
+**Decisión:** el objetivo es bajar las operaciones/escrituras del free tier de Neon. Se compra almacenamiento de estados compacto (transiciones) a cambio de un cómputo barato en lectura (los huecos se reconstruyen por frecuencia); un sitio estable de 5 min pasa de 288 filas/día a 0–2. Trade-off: la latencia entre transiciones solo existe como `last_response_ms` del sitio (la media de la ventana usa las latencias de las transiciones).
+
+---
+
 ## Comunidad en vivo: ISR + invalidación al crear sitios — ✅ aplicado
 
 - **La sección de comunidad ya no arranca vacía**: la home pasa de `force-static` a **ISR** (`revalidate = 30 s`). Los datos públicos (sitios, métricas y telemetría) se **renderizan en el servidor y entran dentro del HTML** que sirve el CDN, de modo que al entrar el usuario ve la información de inmediato, sin los skeletons del fetch posterior a hidratación.
