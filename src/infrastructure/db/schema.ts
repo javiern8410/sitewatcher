@@ -66,6 +66,7 @@ export const sites = pgTable(
     isPublic: boolean("is_public").default(true).notNull(),
     intervalMinutes: integer("interval_minutes").default(5).notNull(),
     lastCheckedAt: timestamp("last_checked_at", { withTimezone: true }),
+    lastResponseMs: integer("last_response_ms"),
     ogTitle: text("og_title"),
     ogDescription: text("og_description"),
     ogImage: text("og_image"),
@@ -91,6 +92,7 @@ export const checks = pgTable(
     statusCode: integer("status_code"),
     responseMs: integer("response_ms"),
     error: text("error"),
+    intervalMinutes: integer("interval_minutes"),
     checkedAt: timestamp("checked_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [

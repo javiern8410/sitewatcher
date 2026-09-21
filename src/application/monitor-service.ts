@@ -88,28 +88,36 @@ export async function runChecks() {
     allSites.map(async (site) => {
       const result = await probeSite(site.url);
 
-      await db.insert(checks).values({
-        siteId: site.id,
-        status: result.status,
-        statusCode: result.statusCode,
-        responseMs: result.responseMs,
-        error: result.error,
-      });
-
-      const recent = (await db
+      const [latest] = (await db
         .select()
         .from(checks)
         .where(eq(checks.siteId, site.id))
         .orderBy(desc(checks.checkedAt))
-        .limit(2)) as Check[];
+        .limit(1)) as Check[];
 
-      if (recent.length >= 2) {
-        await notifyStateChange({ site, previous: recent[1], current: recent[0] });
+      const changed = !latest || latest.status !== result.status;
+
+      if (changed) {
+        const [current] = (await db
+          .insert(checks)
+          .values({
+            siteId: site.id,
+            status: result.status,
+            statusCode: result.statusCode,
+            responseMs: result.responseMs,
+            error: result.error,
+            intervalMinutes: site.intervalMinutes,
+          })
+          .returning()) as Check[];
+
+        if (latest) {
+          await notifyStateChange({ site, previous: latest, current });
+        }
       }
 
       await db
         .update(sites)
-        .set({ lastCheckedAt: new Date() })
+        .set({ lastCheckedAt: new Date(), lastResponseMs: result.responseMs })
         .where(eq(sites.id, site.id));
 
       return { siteId: site.id, ...result };
@@ -145,28 +153,36 @@ export async function checkSiteById(
 
   const result = await probeSite(site.url);
 
-  await db.insert(checks).values({
-    siteId: site.id,
-    status: result.status,
-    statusCode: result.statusCode,
-    responseMs: result.responseMs,
-    error: result.error,
-  });
-
-  const recent = (await db
+  const [latest] = (await db
     .select()
     .from(checks)
     .where(eq(checks.siteId, site.id))
     .orderBy(desc(checks.checkedAt))
-    .limit(2)) as Check[];
+    .limit(1)) as Check[];
 
-  if (recent.length >= 2) {
-    await notifyStateChange({ site, previous: recent[1], current: recent[0] });
+  const changed = !latest || latest.status !== result.status;
+
+  if (changed) {
+    const [current] = (await db
+      .insert(checks)
+      .values({
+        siteId: site.id,
+        status: result.status,
+        statusCode: result.statusCode,
+        responseMs: result.responseMs,
+        error: result.error,
+        intervalMinutes: site.intervalMinutes,
+      })
+      .returning()) as Check[];
+
+    if (latest) {
+      await notifyStateChange({ site, previous: latest, current });
+    }
   }
 
   await db
     .update(sites)
-    .set({ lastCheckedAt: now })
+    .set({ lastCheckedAt: now, lastResponseMs: result.responseMs })
     .where(eq(sites.id, site.id));
 
   return { ran: true };

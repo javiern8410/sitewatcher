@@ -7,6 +7,8 @@ export interface Site {
   name: string | null;
   isPublic: boolean;
   intervalMinutes: number;
+  lastCheckedAt: Date | null;
+  lastResponseMs: number | null;
   ogTitle: string | null;
   ogDescription: string | null;
   ogImage: string | null;
@@ -23,6 +25,7 @@ export interface Check {
   statusCode: number | null;
   responseMs: number | null;
   error: string | null;
+  intervalMinutes?: number | null;
   checkedAt: Date;
 }
 
