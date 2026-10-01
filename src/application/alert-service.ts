@@ -1,6 +1,6 @@
 import { getDb } from "@/infrastructure/db";
 import { users, userSettings } from "@/infrastructure/db/schema";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { createNotification } from "./notifications-service";
 import { getLimitsForPlan, type PlanTier } from "@/domain/plans";
 import { logExternalError, logExternalWarning } from "@/infrastructure/logging";
@@ -58,7 +58,7 @@ export async function notifyStateChange({
   const [user] = await db
     .select()
     .from(users)
-    .where(eq(users.id, site.userId))
+    .where(and(eq(users.id, site.userId), isNull(users.deletedAt)))
     .limit(1);
   if (!user) return;
 

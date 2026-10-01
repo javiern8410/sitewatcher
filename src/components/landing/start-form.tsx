@@ -12,8 +12,6 @@ function makeChallenge() {
   return { a, b };
 }
 
-const DEFAULT_INTERVAL_MINUTES = 15;
-
 export function StartForm() {
   const [url, setUrl] = useState("");
   const [loading, setLoading] = useState(false);
@@ -49,7 +47,6 @@ export function StartForm() {
         body: JSON.stringify({
           url: url.trim(),
           name: null,
-          intervalMinutes: DEFAULT_INTERVAL_MINUTES,
         }),
       });
 

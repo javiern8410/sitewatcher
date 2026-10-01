@@ -2,7 +2,7 @@ import { connect, type ConnectionOptions } from "node:tls";
 import { getDb } from "@/infrastructure/db";
 import { sites, sslCerts } from "@/infrastructure/db/schema";
 import { logExternalError, logExternalWarning } from "@/infrastructure/logging";
-import { eq, desc, sql } from "drizzle-orm";
+import { and, eq, desc, gt, isNull, or, sql } from "drizzle-orm";
 
 export interface SslInfo {
   valid: boolean;
@@ -94,7 +94,18 @@ async function probeTls(url: string, timeoutMs = 10000): Promise<SslInfo> {
 
 export async function checkSslBySite(siteId: string): Promise<SslInfo> {
   const db = getDb();
-  const [site] = await db.select().from(sites).where(eq(sites.id, siteId)).limit(1);
+  const now = new Date();
+  const [site] = await db
+    .select()
+    .from(sites)
+    .where(
+      and(
+        eq(sites.id, siteId),
+        isNull(sites.deletedAt),
+        or(isNull(sites.expiresAt), gt(sites.expiresAt, now))
+      )
+    )
+    .limit(1);
   if (!site) throw new Error("Sitio no encontrado");
 
   const info = await probeTls(site.url);
@@ -130,10 +141,14 @@ export async function refreshSslForAll(olderThanHours = 12) {
     .select({ id: sites.id })
     .from(sites)
     .where(
-      sql`NOT EXISTS (
-        SELECT 1 FROM ${sslCerts} sc
-        WHERE sc.site_id = ${sites.id} AND sc.check_at > ${cutoff}
-      )`
+      and(
+        isNull(sites.deletedAt),
+        or(isNull(sites.expiresAt), gt(sites.expiresAt, new Date())),
+        sql`NOT EXISTS (
+          SELECT 1 FROM ${sslCerts} sc
+          WHERE sc.site_id = ${sites.id} AND sc.check_at > ${cutoff}
+        )`
+      )
     )
     .limit(100);
 

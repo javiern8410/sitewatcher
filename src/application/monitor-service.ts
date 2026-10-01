@@ -1,7 +1,7 @@
 import { getDb } from "@/infrastructure/db";
 import { sites, checks } from "@/infrastructure/db/schema";
 import { logExternalError, logExternalWarning } from "@/infrastructure/logging";
-import { and, eq, desc, sql } from "drizzle-orm";
+import { and, eq, desc, isNull, sql } from "drizzle-orm";
 import { notifyStateChange } from "./alert-service";
 import type { Check } from "@/domain/types";
 
@@ -78,6 +78,7 @@ export async function runChecks() {
     .from(sites)
     .where(
       and(
+        isNull(sites.deletedAt),
         sql`(${sites.expiresAt} IS NULL OR ${sites.expiresAt} > ${now})`,
         sql`(${sites.lastCheckedAt} IS NULL OR (${now} - ${sites.lastCheckedAt}) > (${sites.intervalMinutes} * interval '1 minute'))`
       )
@@ -118,7 +119,7 @@ export async function runChecks() {
       await db
         .update(sites)
         .set({ lastCheckedAt: new Date(), lastResponseMs: result.responseMs })
-        .where(eq(sites.id, site.id));
+        .where(and(eq(sites.id, site.id), isNull(sites.deletedAt)));
 
       return { siteId: site.id, ...result };
     })
@@ -137,7 +138,11 @@ export async function checkSiteById(
   const db = getDb();
   const now = new Date();
 
-  const [site] = await db.select().from(sites).where(eq(sites.id, siteId)).limit(1);
+  const [site] = await db
+    .select()
+    .from(sites)
+    .where(and(eq(sites.id, siteId), isNull(sites.deletedAt)))
+    .limit(1);
   if (!site) return { ran: false, reason: "not_found" };
 
   if (site.expiresAt && site.expiresAt <= now) {
@@ -183,7 +188,7 @@ export async function checkSiteById(
   await db
     .update(sites)
     .set({ lastCheckedAt: now, lastResponseMs: result.responseMs })
-    .where(eq(sites.id, site.id));
+    .where(and(eq(sites.id, site.id), isNull(sites.deletedAt)));
 
   return { ran: true };
 }

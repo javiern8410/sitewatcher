@@ -65,13 +65,17 @@ export function SettingsDashboard({ user, settings }: SettingsDashboardProps) {
     setDeleting(true);
     try {
       const res = await fetch("/api/me", { method: "DELETE" });
+      const data = await res.json();
       if (!res.ok) {
-        const data = await res.json();
         toast.error(data.error ?? "No se pudo eliminar la cuenta");
         return;
       }
-      toast.success("Cuenta eliminada. Redirigiendo...");
-      await clerk.signOut();
+      toast.success(
+        data.clerkBanPending
+          ? "Cuenta desactivada. El cierre de sesiones se reintentará automáticamente."
+          : "Cuenta desactivada y sesiones revocadas. Redirigiendo..."
+      );
+      await clerk.signOut().catch(() => undefined);
       router.push("/");
     } catch {
       toast.error("Error de conexión");
@@ -248,8 +252,8 @@ export function SettingsDashboard({ user, settings }: SettingsDashboardProps) {
             Zona de peligro
           </h3>
           <p className="mb-4 text-sm text-on-surface-variant">
-            Eliminar tu cuenta borrará todos tus sitios, chequeos y datos de
-            forma permanente. Esta acción no se puede deshacer.
+            Desactivar la cuenta archivará tus sitios, chequeos y datos sin
+            eliminarlos. Ya no podrás acceder a ellos desde la aplicación.
           </p>
           <button
             onClick={() => {
@@ -259,7 +263,7 @@ export function SettingsDashboard({ user, settings }: SettingsDashboardProps) {
             className="flex items-center gap-2 rounded-xl bg-error px-6 py-2.5 text-sm font-semibold text-on-error transition-colors hover:bg-error/90"
           >
             <MaterialIcon name="delete" className="text-[18px]" filled />
-            Eliminar cuenta
+            Desactivar cuenta
           </button>
         </section>
       </div>
@@ -267,11 +271,11 @@ export function SettingsDashboard({ user, settings }: SettingsDashboardProps) {
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>¿Eliminar tu cuenta?</DialogTitle>
+            <DialogTitle>¿Desactivar tu cuenta?</DialogTitle>
           </DialogHeader>
           <p className="text-sm text-on-surface-variant">
-            Se borrarán de forma permanente tus sitios, chequeos, ajustes y
-            notificaciones. Esta acción no se puede deshacer.
+            Tus sitios, chequeos, ajustes y notificaciones se conservarán
+            archivados y dejarán de estar accesibles desde la aplicación.
           </p>
           <div>
             <label className="mb-1 block text-sm font-medium text-on-surface-variant">
@@ -303,7 +307,7 @@ export function SettingsDashboard({ user, settings }: SettingsDashboardProps) {
               disabled={deleting || !canConfirmDelete}
               className="rounded-xl bg-error px-6 py-2.5 text-sm font-semibold text-on-error transition-colors hover:bg-error/90 disabled:opacity-50"
             >
-              {deleting ? "Eliminando..." : "Eliminar definitivamente"}
+              {deleting ? "Desactivando..." : "Desactivar cuenta"}
             </button>
           </div>
         </DialogContent>

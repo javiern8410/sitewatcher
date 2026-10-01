@@ -6,6 +6,36 @@ Formato: últimos cambios primero. Cada entrada agrupa los commits relacionados 
 
 ---
 
+## Cron fail-closed cuando falta el secreto — ✅ aplicado
+
+- Los endpoints `/api/cron/check` y `/api/cron/audit` comparten `authorizeCronRequest` y ya no omiten autenticación cuando `CRON_SECRET` está ausente.
+- Variable ausente o vacía: `500` de configuración; bearer ausente o incorrecto: `401`; solo bearer exacto con secreto configurado llega a los trabajos.
+
+**Decisión:** fallo cerrado ante configuración incompleta; ningún trabajo de cron se inicia si no hay secreto válido.
+
+---
+
+## Borrado lógico, retención transaccional y revocación segura — ✅ aplicado
+
+- **Sitios**: eliminar desde el dashboard y expirar por TTL ahora establecen `sites.deleted_at`; no se borran filas. La expiración sigue procesándose en lote desde cron. Los sitios archivados dejan de aparecer ni ser procesables por listados, dashboards, API de UUID, checks, alertas, previews, SSL y auditorías. La FK de sites a users y las FKs de historiales/settings/notificaciones ahora usan `ON DELETE RESTRICT`, evitando cascadas destructivas.
+- **Cuentas**: la baja usa una única sentencia SQL con CTE que marca la cuenta y todos sus sitios como archivados, y desactiva email/webhook; los registros relacionados se conservan. `clerk_ban_pending` persiste la revocación pendiente: Clerk `banUser` revoca sesiones y bloquea nuevos accesos; el cron reintenta si el proveedor falla. El webhook `user.deleted` archiva localmente sin volver a borrar datos, y eventos `user.created/updated` no reactivan una cuenta tombstoned.
+- **Idempotencia**: los cambios de estado son `UPDATE ... WHERE deleted_at IS NULL`; la verificación de propiedad forma parte del `UPDATE` del sitio. La baja de cuenta es una sola sentencia atómica en Postgres (Neon HTTP no ofrece transacciones interactivas); la revocación externa queda en outbox/retry porque no puede participar en la transacción local.
+- Migración versionada `0004_logical_deletion`: añade tombstones/estado de reintento, índices y restricciones `RESTRICT`.
+
+**Decisión:** no ejecutar borrados físicos de datos de negocio desde la aplicación. Archivado bloquea acceso y procesamiento, pero conserva filas e historial; la revocación de identidad se realiza por ban de Clerk, nunca borrando el usuario allí.
+
+---
+
+## Intervalo inicial por tipo de usuario y expiración pública — ✅ aplicado
+
+- `StartForm` deja de enviar un intervalo fijo de 15 minutos. `POST /api/sites` aplica el default en servidor: 15 minutos para visitantes y 5 minutos para usuarios autenticados; los formularios que envían un intervalo explícito mantienen su selección, sujeta a los límites del plan.
+- Los sitios de visitante conservan su expiración a las 24 horas y la limpieza física de filas vencidas sigue ejecutándose desde el cron.
+- Las consultas por UUID, el feed de sitios públicos y la telemetría pública excluyen registros vencidos. Las respuestas obtenidas de la caché vuelven a comprobar `expiresAt` antes de servirse, por lo que la visibilidad no depende de que el cron haya purgado ya la fila.
+
+**Decisión:** la expiración es una regla de acceso, además de una tarea de limpieza. Se conserva la purga periódica, pero un retraso del cron no debe mantener visible un dashboard vencido.
+
+---
+
 ## Modelo de transiciones: la BD solo guarda cambios de estado — ✅ aplicado
 
 - **El job ya no inserta una fila por probe**: `runChecks` y `checkSiteById` comparan el estado del último registro (`latest.status`) con el resultado del probe y **solo insertan si cambió** (`ok`/`warning`/`critical` + datos del check). El sitio se actualiza en cada corrida con `last_checked_at` y el nuevo `last_response_ms` (latencia en vivo sin persistir filas intermedias). `notifyStateChange` sigue disparando solo ante transición real y con registro previo existente.
