@@ -6,6 +6,9 @@ import { createSite, getSitesByUserId } from "@/application/site-service";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+const DEFAULT_PUBLIC_INTERVAL_MINUTES = 15;
+const DEFAULT_USER_INTERVAL_MINUTES = 5;
+
 export async function GET() {
   const { userId } = await auth();
   if (!userId) {
@@ -27,7 +30,9 @@ export async function POST(request: Request) {
       body.intervalMinutes >= 1 &&
       body.intervalMinutes <= 60
         ? body.intervalMinutes
-        : 5;
+        : userId
+          ? DEFAULT_USER_INTERVAL_MINUTES
+          : DEFAULT_PUBLIC_INTERVAL_MINUTES;
 
     if (!url) {
       return NextResponse.json({ error: "URL es requerida" }, { status: 400 });

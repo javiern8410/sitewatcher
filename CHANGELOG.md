@@ -6,6 +6,16 @@ Formato: últimos cambios primero. Cada entrada agrupa los commits relacionados 
 
 ---
 
+## Intervalo inicial por tipo de usuario y expiración pública — ✅ aplicado
+
+- `StartForm` deja de enviar un intervalo fijo de 15 minutos. `POST /api/sites` aplica el default en servidor: 15 minutos para visitantes y 5 minutos para usuarios autenticados; los formularios que envían un intervalo explícito mantienen su selección, sujeta a los límites del plan.
+- Los sitios de visitante conservan su expiración a las 24 horas y la limpieza física de filas vencidas sigue ejecutándose desde el cron.
+- Las consultas por UUID, el feed de sitios públicos y la telemetría pública excluyen registros vencidos. Las respuestas obtenidas de la caché vuelven a comprobar `expiresAt` antes de servirse, por lo que la visibilidad no depende de que el cron haya purgado ya la fila.
+
+**Decisión:** la expiración es una regla de acceso, además de una tarea de limpieza. Se conserva la purga periódica, pero un retraso del cron no debe mantener visible un dashboard vencido.
+
+---
+
 ## Modelo de transiciones: la BD solo guarda cambios de estado — ✅ aplicado
 
 - **El job ya no inserta una fila por probe**: `runChecks` y `checkSiteById` comparan el estado del último registro (`latest.status`) con el resultado del probe y **solo insertan si cambió** (`ok`/`warning`/`critical` + datos del check). El sitio se actualiza en cada corrida con `last_checked_at` y el nuevo `last_response_ms` (latencia en vivo sin persistir filas intermedias). `notifyStateChange` sigue disparando solo ante transición real y con registro previo existente.

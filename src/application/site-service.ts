@@ -352,10 +352,16 @@ export async function getSitesByUserId(clerkId: string) {
 export function getPublicSites(): Promise<SiteWithStats[]> {
   return withTtlCache("public-sites", PUBLIC_FEED_TTL_MS, async () => {
     const db = getDb();
+    const now = new Date();
     const publicSites = await db
       .select()
       .from(sites)
-      .where(eq(sites.isPublic, true))
+      .where(
+        and(
+          eq(sites.isPublic, true),
+          sql`(${sites.expiresAt} IS NULL OR ${sites.expiresAt} > ${now})`
+        )
+      )
       .orderBy(desc(sites.createdAt))
       .limit(50);
 
@@ -367,7 +373,6 @@ export function getPublicSites(): Promise<SiteWithStats[]> {
       return true;
     });
 
-    const now = new Date();
     const from = new Date(now.getTime() - MS_DAY);
     const expansions = await fetchExpansionSets(
       uniqueSites.map((s) => s.id),
@@ -380,12 +385,27 @@ export function getPublicSites(): Promise<SiteWithStats[]> {
       const probes = expandSiteProbes(expansion, site, from, now);
       return { ...site, ...computeSiteStats(expansion, probes) } as SiteWithStats;
     });
+  }).then((publicSites) => {
+    const now = Date.now();
+    return publicSites.filter(
+      (site) => !site.expiresAt || site.expiresAt.getTime() > now
+    );
   });
 }
 
 export async function getSiteByUuid(uuid: string) {
   const db = getDb();
-  const result = await db.select().from(sites).where(eq(sites.id, uuid)).limit(1);
+  const now = new Date();
+  const result = await db
+    .select()
+    .from(sites)
+    .where(
+      and(
+        eq(sites.id, uuid),
+        sql`(${sites.expiresAt} IS NULL OR ${sites.expiresAt} > ${now})`
+      )
+    )
+    .limit(1);
   return result[0] ?? null;
 }
 
@@ -487,33 +507,59 @@ export interface PublicCheckFeed {
   checkedAt: Date;
 }
 
+interface CachedPublicCheckFeed extends PublicCheckFeed {
+  expiresAt: Date | null;
+}
+
 export function getRecentPublicChecks(limit = 6): Promise<PublicCheckFeed[]> {
-  return withTtlCache(`public-checks-${limit}`, PUBLIC_FEED_TTL_MS, async () => {
-    const db = getDb();
-    const publicSites = await db
-      .select({ id: sites.id, url: sites.url })
-      .from(sites)
-      .where(eq(sites.isPublic, true))
-      .limit(30);
-    if (publicSites.length === 0) return [];
+  return withTtlCache<CachedPublicCheckFeed[]>(
+    `public-checks-${limit}`,
+    PUBLIC_FEED_TTL_MS,
+    async () => {
+      const db = getDb();
+      const now = new Date();
+      const publicSites = await db
+        .select({ id: sites.id, url: sites.url, expiresAt: sites.expiresAt })
+        .from(sites)
+        .where(
+          and(
+            eq(sites.isPublic, true),
+            sql`(${sites.expiresAt} IS NULL OR ${sites.expiresAt} > ${now})`
+          )
+        )
+        .limit(30);
+      if (publicSites.length === 0) return [];
 
-    const siteIds = publicSites.map((s) => s.id);
-    const rows = (await db
-      .select()
-      .from(checks)
-      .where(inArray(checks.siteId, siteIds))
-      .orderBy(desc(checks.checkedAt))
-      .limit(limit)) as Check[];
+      const siteIds = publicSites.map((s) => s.id);
+      const siteById = new Map(publicSites.map((site) => [site.id, site]));
+      const rows = (await db
+        .select()
+        .from(checks)
+        .where(inArray(checks.siteId, siteIds))
+        .orderBy(desc(checks.checkedAt))
+        .limit(limit)) as Check[];
 
-    const urlById = new Map(publicSites.map((s) => [s.id, s.url]));
-    return rows.map((c) => ({
-      id: c.id,
-      url: urlById.get(c.siteId) ?? "",
-      status: c.status,
-      statusCode: c.statusCode,
-      responseMs: c.responseMs,
-      checkedAt: c.checkedAt,
-    }));
+      return rows.flatMap((check) => {
+        const site = siteById.get(check.siteId);
+        if (!site) return [];
+        return [
+          {
+            id: check.id,
+            url: site.url,
+            status: check.status as CheckStatus,
+            statusCode: check.statusCode,
+            responseMs: check.responseMs,
+            checkedAt: check.checkedAt,
+            expiresAt: site.expiresAt,
+          },
+        ];
+      });
+    }
+  ).then((checks) => {
+    const now = Date.now();
+    return checks
+      .filter((check) => !check.expiresAt || check.expiresAt.getTime() > now)
+      .map(({ expiresAt: _expiresAt, ...check }) => check);
   });
 }
 
