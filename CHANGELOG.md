@@ -6,6 +6,18 @@ Formato: últimos cambios primero. Cada entrada agrupa los commits relacionados 
 
 ---
 
+## Migración reproducible de columnas de transición — ✅ aplicado
+
+- `0005_transition_columns.sql` versiona `sites.last_response_ms` y `checks.interval_minutes`, que ya estaban en el schema Drizzle pero se habían aplicado en producción con `db:push`.
+- Los `ADD COLUMN IF NOT EXISTS` permiten ejecutar la migración tanto en bases que ya tienen esas columnas como en bases creadas solo con migraciones. El backfill rellena únicamente valores nulos: cadencia desde `sites.interval_minutes` y latencia desde el check más reciente.
+- Se añade snapshot y journal Drizzle encadenados a `0004_logical_deletion`.
+- En la base existente, el ledger estaba vacío aunque el schema de `0000`–`0003` ya existía por `db:push`. Tras verificar tablas, columnas, índices y FKs, se registraron como baseline los hashes `0000`–`0003`; después `db:migrate` aplicó `0004` y `0005` con la conexión `DATABASE_URL_UNPOOLED`.
+- Verificación posterior: seis migraciones en `drizzle.__drizzle_migrations`, columnas de transición/tombstone presentes y todas las FKs con `RESTRICT`.
+
+**Decisión:** el historial de migraciones debe construir el schema actual desde cero y también reconciliar de forma no destructiva bases previamente actualizadas con `db:push`.
+
+---
+
 ## Cron fail-closed cuando falta el secreto — ✅ aplicado
 
 - Los endpoints `/api/cron/check` y `/api/cron/audit` comparten `authorizeCronRequest` y ya no omiten autenticación cuando `CRON_SECRET` está ausente.
