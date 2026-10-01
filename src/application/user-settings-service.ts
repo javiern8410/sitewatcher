@@ -1,6 +1,6 @@
 import { getDb } from "@/infrastructure/db";
-import { userSettings } from "@/infrastructure/db/schema";
-import { eq } from "drizzle-orm";
+import { userSettings, users } from "@/infrastructure/db/schema";
+import { and, eq, sql } from "drizzle-orm";
 import { clerkClient } from "@clerk/nextjs/server";
 import { getUserByClerkId, getOrCreateUser } from "./user-service";
 
@@ -29,8 +29,7 @@ export async function getOrCreateUserSettings(
   const db = getDb();
   let user = await getUserByClerkId(clerkId);
   if (!user) {
-    // Auto-reparación: si el row de la BD falta (p. ej. cuenta eliminada
-    // con sesión aún válida), se recrea desde el usuario de Clerk.
+    // Auto-reparación solo para usuarios activos cuyo row falte por un error.
     const client = await clerkClient();
     const clerkUser = await client.users.getUser(clerkId);
     const email =
@@ -64,7 +63,16 @@ export async function updateUserSettings(
   const [updated] = await db
     .update(userSettings)
     .set({ ...patch, updatedAt: new Date() })
-    .where(eq(userSettings.userId, current.userId))
+    .where(
+      and(
+        eq(userSettings.userId, current.userId),
+        sql`EXISTS (
+          SELECT 1 FROM ${users}
+          WHERE ${users.id} = ${userSettings.userId}
+            AND ${users.deletedAt} IS NULL
+        )`
+      )
+    )
     .returning();
   if (!updated) throw new Error("No se pudieron actualizar los ajustes");
   return updated;

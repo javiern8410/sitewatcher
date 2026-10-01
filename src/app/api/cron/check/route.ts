@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { runChecks } from "@/application/monitor-service";
 import { cleanupExpiredSites } from "@/application/site-service";
+import { retryPendingClerkBans } from "@/application/user-service";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -15,7 +16,8 @@ export async function GET(request: Request) {
   try {
     await cleanupExpiredSites();
     const result = await runChecks();
-    return NextResponse.json(result);
+    const revocations = await retryPendingClerkBans();
+    return NextResponse.json({ ...result, revocations });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Error ejecutando checks";
     return NextResponse.json({ error: message }, { status: 500 });

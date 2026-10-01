@@ -4,7 +4,7 @@ import { refreshPreviewForAll } from "@/application/preview-service";
 import { runAuditForSite } from "@/application/audit-service";
 import { getDb } from "@/infrastructure/db";
 import { sites, audits } from "@/infrastructure/db/schema";
-import { sql } from "drizzle-orm";
+import { and, isNull, sql } from "drizzle-orm";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -27,10 +27,14 @@ export async function GET(request: Request) {
       .select({ id: sites.id, url: sites.url })
       .from(sites)
       .where(
-        sql`NOT EXISTS (
-          SELECT 1 FROM ${audits} a
-          WHERE a.site_id = ${sites.id} AND a.run_at > now() - interval '24 hours'
-        )`
+        and(
+          isNull(sites.deletedAt),
+          sql`(${sites.expiresAt} IS NULL OR ${sites.expiresAt} > now())`,
+          sql`NOT EXISTS (
+            SELECT 1 FROM ${audits} a
+            WHERE a.site_id = ${sites.id} AND a.run_at > now() - interval '24 hours'
+          )`
+        )
       )
       .limit(AUDIT_BATCH_LIMIT);
 

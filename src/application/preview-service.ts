@@ -1,7 +1,7 @@
 import { getDb } from "@/infrastructure/db";
 import { sites } from "@/infrastructure/db/schema";
 import { logExternalError, logExternalWarning } from "@/infrastructure/logging";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, gt, isNull, or, sql } from "drizzle-orm";
 
 const MAX_HTML_BYTES = 1024 * 512;
 
@@ -125,7 +125,18 @@ export async function fetchOgMeta(
 
 export async function refreshPreview(siteId: string): Promise<OgMeta> {
   const db = getDb();
-  const [site] = await db.select().from(sites).where(eq(sites.id, siteId)).limit(1);
+  const now = new Date();
+  const [site] = await db
+    .select()
+    .from(sites)
+    .where(
+      and(
+        eq(sites.id, siteId),
+        isNull(sites.deletedAt),
+        or(isNull(sites.expiresAt), gt(sites.expiresAt, now))
+      )
+    )
+    .limit(1);
   if (!site) throw new Error("Sitio no encontrado");
 
   const meta = await fetchOgMeta(site.url);
@@ -139,7 +150,7 @@ export async function refreshPreview(siteId: string): Promise<OgMeta> {
       favicon: meta.favicon,
       previewUpdatedAt: new Date(),
     })
-    .where(eq(sites.id, siteId));
+    .where(and(eq(sites.id, siteId), isNull(sites.deletedAt)));
 
   return meta;
 }
@@ -151,7 +162,11 @@ export async function refreshPreviewForAll(olderThanHours = 168) {
     .select({ id: sites.id })
     .from(sites)
     .where(
-      sql`(${sites.previewUpdatedAt} IS NULL OR ${sites.previewUpdatedAt} < ${cutoff})`
+      and(
+        isNull(sites.deletedAt),
+        or(isNull(sites.expiresAt), gt(sites.expiresAt, new Date())),
+        sql`(${sites.previewUpdatedAt} IS NULL OR ${sites.previewUpdatedAt} < ${cutoff})`
+      )
     )
     .limit(50);
 

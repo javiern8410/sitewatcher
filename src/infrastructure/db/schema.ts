@@ -15,10 +15,15 @@ export const users = pgTable(
     clerkId: text("clerk_id").notNull().unique(),
     email: text("email").notNull(),
     plan: text("plan").notNull().default("free"),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    clerkBanPending: boolean("clerk_ban_pending").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
-  (table) => [index("idx_users_clerk_id").on(table.clerkId)]
+  (table) => [
+    index("idx_users_clerk_id").on(table.clerkId),
+    index("idx_users_clerk_ban_pending").on(table.clerkBanPending),
+  ]
 );
 
 export const userSettings = pgTable(
@@ -26,7 +31,7 @@ export const userSettings = pgTable(
   {
     userId: uuid("user_id")
       .primaryKey()
-      .references(() => users.id, { onDelete: "cascade" }),
+      .references(() => users.id, { onDelete: "restrict" }),
     timezone: text("timezone").notNull().default("UTC"),
     locale: text("locale").notNull().default("es"),
     theme: text("theme").notNull().default("light"),
@@ -42,7 +47,7 @@ export const notifications = pgTable(
   "notifications",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "restrict" }),
     kind: text("kind").notNull().default("system"),
     title: text("title").notNull(),
     body: text("body"),
@@ -60,7 +65,7 @@ export const sites = pgTable(
   "sites",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "restrict" }),
     url: text("url").notNull(),
     name: text("name"),
     isPublic: boolean("is_public").default(true).notNull(),
@@ -74,10 +79,12 @@ export const sites = pgTable(
     previewUpdatedAt: timestamp("preview_updated_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     expiresAt: timestamp("expires_at", { withTimezone: true }),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
   (table) => [
     index("idx_sites_user_id").on(table.userId),
     index("idx_sites_expires_at").on(table.expiresAt),
+    index("idx_sites_deleted_at").on(table.deletedAt),
   ]
 );
 
@@ -87,7 +94,7 @@ export const checks = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     siteId: uuid("site_id")
       .notNull()
-      .references(() => sites.id, { onDelete: "cascade" }),
+      .references(() => sites.id, { onDelete: "restrict" }),
     status: text("status").notNull(),
     statusCode: integer("status_code"),
     responseMs: integer("response_ms"),
@@ -108,7 +115,7 @@ export const audits = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     siteId: uuid("site_id")
       .notNull()
-      .references(() => sites.id, { onDelete: "cascade" }),
+      .references(() => sites.id, { onDelete: "restrict" }),
     runAt: timestamp("run_at", { withTimezone: true }).defaultNow().notNull(),
     performance: integer("performance"),
     accessibility: integer("accessibility"),
@@ -134,7 +141,7 @@ export const sslCerts = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     siteId: uuid("site_id")
       .notNull()
-      .references(() => sites.id, { onDelete: "cascade" }),
+      .references(() => sites.id, { onDelete: "restrict" }),
     checkAt: timestamp("check_at", { withTimezone: true }).defaultNow().notNull(),
     valid: boolean("valid").notNull().default(false),
     issuer: text("issuer"),

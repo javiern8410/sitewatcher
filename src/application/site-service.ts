@@ -11,6 +11,7 @@ import {
   lt,
   ne,
   inArray,
+  isNull,
   count as drizzleCount,
   sql,
 } from "drizzle-orm";
@@ -232,7 +233,7 @@ export async function createSite(
     const siteCount = await db
       .select({ count: drizzleCount() })
       .from(sites)
-      .where(eq(sites.userId, user.id));
+      .where(and(eq(sites.userId, user.id), isNull(sites.deletedAt)));
 
     if (siteCount[0].count >= limits.maxSites) {
       throw new Error(`Plan ${user.plan} allows max ${limits.maxSites} sites`);
@@ -243,7 +244,12 @@ export async function createSite(
       .select()
       .from(sites)
       .where(
-        and(eq(sites.isPublic, true), eq(sites.url, url), gte(sites.expiresAt, now))
+        and(
+          eq(sites.isPublic, true),
+          eq(sites.url, url),
+          isNull(sites.deletedAt),
+          gte(sites.expiresAt, now)
+        )
       )
       .limit(1);
     if (existing) {
@@ -277,7 +283,7 @@ async function resolveOwnedSite(id: string, clerkId: string) {
   const [site] = await db
     .select()
     .from(sites)
-    .where(eq(sites.id, id))
+    .where(and(eq(sites.id, id), isNull(sites.deletedAt)))
     .limit(1);
   if (!site || site.userId !== user.id) return null;
   return site;
@@ -308,7 +314,7 @@ export async function updateSite(
         ? { intervalMinutes: data.intervalMinutes }
         : {}),
     })
-    .where(eq(sites.id, id))
+    .where(and(eq(sites.id, id), isNull(sites.deletedAt)))
     .returning();
 
   return updated;
@@ -317,10 +323,22 @@ export async function updateSite(
 export async function deleteSite(id: string, clerkId: string) {
   const db = getDb();
   const site = await resolveOwnedSite(id, clerkId);
-  if (!site) return false;
+  if (!site?.userId) return false;
 
-  await db.delete(sites).where(eq(sites.id, id));
-  return true;
+  const [archived] = await db
+    .update(sites)
+    .set({ deletedAt: new Date() })
+    .where(
+      and(
+        eq(sites.id, id),
+        eq(sites.userId, site.userId),
+        isNull(sites.deletedAt)
+      )
+    )
+    .returning({ id: sites.id });
+
+  if (archived) invalidatePublicFeedCache();
+  return Boolean(archived);
 }
 
 export async function getSitesByUserId(clerkId: string) {
@@ -331,7 +349,7 @@ export async function getSitesByUserId(clerkId: string) {
   const userSites = await db
     .select()
     .from(sites)
-    .where(eq(sites.userId, user.id))
+    .where(and(eq(sites.userId, user.id), isNull(sites.deletedAt)))
     .orderBy(desc(sites.createdAt));
 
   const now = new Date();
@@ -359,6 +377,7 @@ export function getPublicSites(): Promise<SiteWithStats[]> {
       .where(
         and(
           eq(sites.isPublic, true),
+          isNull(sites.deletedAt),
           sql`(${sites.expiresAt} IS NULL OR ${sites.expiresAt} > ${now})`
         )
       )
@@ -402,6 +421,7 @@ export async function getSiteByUuid(uuid: string) {
     .where(
       and(
         eq(sites.id, uuid),
+        isNull(sites.deletedAt),
         sql`(${sites.expiresAt} IS NULL OR ${sites.expiresAt} > ${now})`
       )
     )
@@ -470,9 +490,20 @@ export async function getDashboardData(uuid: string): Promise<DashboardData | nu
 export async function cleanupExpiredSites() {
   const db = getDb();
   const now = new Date();
-  await db
-    .delete(sites)
-    .where(and(sql`${sites.expiresAt} IS NOT NULL`, sql`${sites.expiresAt} < ${now}`));
+  const archived = await db
+    .update(sites)
+    .set({ deletedAt: now })
+    .where(
+      and(
+        isNull(sites.deletedAt),
+        sql`${sites.expiresAt} IS NOT NULL`,
+        lte(sites.expiresAt, now)
+      )
+    )
+    .returning({ id: sites.id });
+
+  if (archived.length > 0) invalidatePublicFeedCache();
+  return { archived: archived.length };
 }
 
 export async function getChecksByWindow(siteId: string, hours: number) {
@@ -524,6 +555,7 @@ export function getRecentPublicChecks(limit = 6): Promise<PublicCheckFeed[]> {
         .where(
           and(
             eq(sites.isPublic, true),
+            isNull(sites.deletedAt),
             sql`(${sites.expiresAt} IS NULL OR ${sites.expiresAt} > ${now})`
           )
         )
@@ -574,7 +606,7 @@ export async function getRecentChecksByUser(
   const userSites = await db
     .select()
     .from(sites)
-    .where(eq(sites.userId, user.id));
+    .where(and(eq(sites.userId, user.id), isNull(sites.deletedAt)));
   if (userSites.length === 0) return [];
 
   const days = historyDaysForPlan(user.plan as PlanTier | null);
@@ -613,7 +645,7 @@ export async function getAlertsByUser(
   const userSites = await db
     .select()
     .from(sites)
-    .where(eq(sites.userId, user.id));
+    .where(and(eq(sites.userId, user.id), isNull(sites.deletedAt)));
   if (userSites.length === 0) return [];
 
   const siteIds = filter.siteId

@@ -2,7 +2,11 @@ import { NextResponse } from "next/server";
 import { Webhook } from "svix";
 import { headers } from "next/headers";
 import type { WebhookEvent } from "@clerk/nextjs/server";
-import { getOrCreateUser, deleteUserByClerkId } from "@/application/user-service";
+import {
+  getOrCreateUser,
+  isUserSoftDeletedByClerkId,
+  softDeleteUserByClerkId,
+} from "@/application/user-service";
 import { ensureUserSettings } from "@/application/user-settings-service";
 import { createWelcomeNotifications } from "@/application/notifications-service";
 
@@ -43,6 +47,7 @@ export async function POST(request: Request) {
       case "user.created":
       case "user.updated": {
         const { id } = evt.data;
+        if (await isUserSoftDeletedByClerkId(id)) break;
         const email =
           evt.data.email_addresses?.[0]?.email_address ??
           evt.data.primary_email_address_id ??
@@ -56,7 +61,7 @@ export async function POST(request: Request) {
       }
       case "user.deleted": {
         const { id } = evt.data;
-        if (id) await deleteUserByClerkId(id);
+        if (id) await softDeleteUserByClerkId(id, false);
         break;
       }
       default:

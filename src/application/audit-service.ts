@@ -1,7 +1,7 @@
 import { getDb } from "@/infrastructure/db";
 import { sites, audits } from "@/infrastructure/db/schema";
 import { logExternalError } from "@/infrastructure/logging";
-import { eq, desc } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, or } from "drizzle-orm";
 
 export interface AuditResult {
   performance: number | null;
@@ -163,7 +163,18 @@ export async function getLatestAudit(siteId: string) {
 
 export async function runAuditForSite(siteId: string): Promise<AuditResult> {
   const db = getDb();
-  const [site] = await db.select().from(sites).where(eq(sites.id, siteId)).limit(1);
+  const now = new Date();
+  const [site] = await db
+    .select()
+    .from(sites)
+    .where(
+      and(
+        eq(sites.id, siteId),
+        isNull(sites.deletedAt),
+        or(isNull(sites.expiresAt), gt(sites.expiresAt, now))
+      )
+    )
+    .limit(1);
   if (!site) throw new Error("Sitio no encontrado");
   return runAudit(siteId, site.url);
 }

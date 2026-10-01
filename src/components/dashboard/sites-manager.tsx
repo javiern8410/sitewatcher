@@ -48,7 +48,7 @@ export function SitesManager({ sites, minInterval = 5 }: SitesManagerProps) {
   }
 
   async function removeSite(site: SiteWithStats) {
-    if (!window.confirm(`¿Eliminar "${site.name ?? site.url}"?`)) return;
+    if (!window.confirm(`¿Archivar "${site.name ?? site.url}"? Se conservará su historial.`)) return;
     setPending(true);
     try {
       const res = await fetch(`/api/sites/${site.id}`, {
@@ -59,7 +59,7 @@ export function SitesManager({ sites, minInterval = 5 }: SitesManagerProps) {
         toast.error(data.error ?? "Error al eliminar");
         return;
       }
-      toast.success("Sitio eliminado");
+      toast.success("Sitio archivado; su historial se ha conservado");
       router.refresh();
     } catch {
       toast.error("Error de conexión");
@@ -145,7 +145,7 @@ export function SitesManager({ sites, minInterval = 5 }: SitesManagerProps) {
                 className="flex items-center gap-1 rounded-lg px-3 py-2 text-sm font-medium text-error transition-colors hover:bg-error-container/20"
               >
                 <MaterialIcon name="delete" className="text-[18px]" />
-                Eliminar
+                Archivar
               </button>
             </div>
           </div>

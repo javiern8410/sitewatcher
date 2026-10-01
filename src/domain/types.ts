@@ -16,6 +16,7 @@ export interface Site {
   previewUpdatedAt: Date | null;
   createdAt: Date;
   expiresAt: Date | null;
+  deletedAt: Date | null;
 }
 
 export interface Check {
