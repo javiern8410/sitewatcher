@@ -6,6 +6,15 @@ Formato: últimos cambios primero. Cada entrada agrupa los commits relacionados 
 
 ---
 
+## Cron fail-closed cuando falta el secreto — ✅ aplicado
+
+- Los endpoints `/api/cron/check` y `/api/cron/audit` comparten `authorizeCronRequest` y ya no omiten autenticación cuando `CRON_SECRET` está ausente.
+- Variable ausente o vacía: `500` de configuración; bearer ausente o incorrecto: `401`; solo bearer exacto con secreto configurado llega a los trabajos.
+
+**Decisión:** fallo cerrado ante configuración incompleta; ningún trabajo de cron se inicia si no hay secreto válido.
+
+---
+
 ## Borrado lógico, retención transaccional y revocación segura — ✅ aplicado
 
 - **Sitios**: eliminar desde el dashboard y expirar por TTL ahora establecen `sites.deleted_at`; no se borran filas. La expiración sigue procesándose en lote desde cron. Los sitios archivados dejan de aparecer ni ser procesables por listados, dashboards, API de UUID, checks, alertas, previews, SSL y auditorías. La FK de sites a users y las FKs de historiales/settings/notificaciones ahora usan `ON DELETE RESTRICT`, evitando cascadas destructivas.

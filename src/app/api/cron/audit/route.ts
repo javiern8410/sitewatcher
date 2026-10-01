@@ -5,6 +5,7 @@ import { runAuditForSite } from "@/application/audit-service";
 import { getDb } from "@/infrastructure/db";
 import { sites, audits } from "@/infrastructure/db/schema";
 import { and, isNull, sql } from "drizzle-orm";
+import { authorizeCronRequest } from "@/lib/cron-auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,9 +14,15 @@ export const maxDuration = 60;
 const AUDIT_BATCH_LIMIT = 3;
 
 export async function GET(request: Request) {
-  const authHeader = request.headers.get("authorization");
-  if (process.env.CRON_SECRET && authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
-    return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+  const authorization = authorizeCronRequest(
+    process.env.CRON_SECRET,
+    request.headers.get("authorization")
+  );
+  if (!authorization.authorized) {
+    return NextResponse.json(
+      { error: authorization.error },
+      { status: authorization.status }
+    );
   }
 
   try {
